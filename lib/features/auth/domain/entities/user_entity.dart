@@ -13,6 +13,9 @@ class UserEntity extends Equatable {
   final DateTime createdAt;
   final bool isActive;
 
+  /// Customers only: the admin marked this customer as verified.
+  final bool verified;
+
   const UserEntity({
     required this.uid,
     required this.name,
@@ -22,6 +25,7 @@ class UserEntity extends Equatable {
     this.balance = 0,
     required this.createdAt,
     this.isActive = true,
+    this.verified = false,
   });
 
   bool get isAdmin => role == UserRole.admin;
@@ -32,5 +36,5 @@ class UserEntity extends Equatable {
   String get initial => name.trim().isNotEmpty ? name.trim()[0] : '?';
 
   @override
-  List<Object?> get props => [uid, name, phone, email, role, balance, isActive];
+  List<Object?> get props => [uid, name, phone, email, role, balance, isActive, verified];
 }

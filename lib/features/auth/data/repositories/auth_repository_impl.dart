@@ -15,8 +15,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Stream<AuthSession> watchSession() => guardStream(_remote.watchSession());
 
   @override
-  Future<Either<Failure, Unit>> signIn({required String email, required String password}) =>
-      guard(() async {
+  Future<Either<Failure, Unit>> signIn({required String email, required String password}) => guard(() async {
         await _remote.signIn(email: email, password: password);
         return unit;
       });

@@ -1,41 +1,66 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/cubit/safe_emit.dart';
 import '../../../../core/cubit/submission_state.dart';
 import '../../../../core/utils/format_utils.dart';
 import '../../domain/entities/order_entity.dart';
 import '../../domain/usecases/order_usecases.dart';
 
-/// Order mutations used by the Admin and Worker screens.
+/// Order mutations used by the Admin screens. Every change goes through a callable:
+/// the rules deny any direct write to `orders` (the server keeps the ledger, the
+/// factory queue and the order consistent).
 class OrderActionsCubit extends Cubit<SubmissionState> with SafeEmit {
-  final UpdateOrderStatusUseCase _updateStatus;
-  final UpdatePaymentStatusUseCase _updatePayment;
   final SetWorkerNoteUseCase _setNote;
-  final DeleteOrderUseCase _delete;
+  final ApproveOrderUseCase _approve;
+  final RejectOrderUseCase _reject;
+  final CancelOrderUseCase _cancel;
+  final MarkDeliveredUseCase _deliver;
 
-  OrderActionsCubit(this._updateStatus, this._updatePayment, this._setNote, this._delete)
-      : super(const SubmissionInitial());
+  OrderActionsCubit(
+    this._setNote,
+    this._approve,
+    this._reject,
+    this._cancel,
+    this._deliver,
+  ) : super(const SubmissionInitial());
 
-  Future<void> changeStatus(OrderEntity order, String newStatus) async {
+  /// awaiting_approval → in_production (server: ledger charge, production order, verifies the customer).
+  Future<void> approve(OrderEntity order) async {
     safeEmit(const SubmissionLoading());
-    final r = await _updateStatus(UpdateOrderStatusParams(order, newStatus));
+    final r = await _approve(order.id);
     r.fold(
       (f) => safeEmit(SubmissionFailure(f.message)),
-      (_) => safeEmit(SubmissionSuccess(
-            newStatus == OrderStatus.cancelled
-                ? 'تم إلغاء الطلب #${order.orderNumber} وإرجاع الرصيد والمخزون'
-                : 'حالة الطلب #${order.orderNumber}: ${FormatUtils.orderStatus(newStatus)}',
-          )),
+      (_) => safeEmit(SubmissionSuccess('تمت الموافقة على الطلب #${order.orderNumber} ودخل التصنيع')),
     );
   }
 
-  Future<void> changePaymentStatus(OrderEntity order, String paymentStatus) async {
+  Future<void> reject(OrderEntity order, String reason) async {
     safeEmit(const SubmissionLoading());
-    final r = await _updatePayment(UpdatePaymentStatusParams(order.id, paymentStatus));
+    final r = await _reject(RejectOrderParams(order.id, reason));
     r.fold(
       (f) => safeEmit(SubmissionFailure(f.message)),
-      (_) => safeEmit(SubmissionSuccess('حالة الدفع: ${FormatUtils.paymentStatus(paymentStatus)}')),
+      (_) => safeEmit(SubmissionSuccess('تم رفض الطلب #${order.orderNumber}')),
+    );
+  }
+
+  /// Cancels and undoes what the order caused (charge, factory slot).
+  Future<void> cancel(OrderEntity order, String reason) async {
+    safeEmit(const SubmissionLoading());
+    final r = await _cancel(RejectOrderParams(order.id, reason));
+    r.fold(
+      (f) => safeEmit(SubmissionFailure(f.message)),
+      (reversed) => safeEmit(SubmissionSuccess(reversed > 0
+          ? 'اتلغى الطلب #${order.orderNumber} ورجع ${FormatUtils.currency(reversed / 100)} لحساب العميل'
+          : 'اتلغى الطلب #${order.orderNumber}')),
+    );
+  }
+
+  Future<void> markDelivered(OrderEntity order) async {
+    safeEmit(const SubmissionLoading());
+    final r = await _deliver(order.id);
+    r.fold(
+      (f) => safeEmit(SubmissionFailure(f.message)),
+      (_) => safeEmit(SubmissionSuccess('الطلب #${order.orderNumber} اتسلّم')),
     );
   }
 
@@ -45,15 +70,6 @@ class OrderActionsCubit extends Cubit<SubmissionState> with SafeEmit {
     r.fold(
       (f) => safeEmit(SubmissionFailure(f.message)),
       (_) => safeEmit(SubmissionSuccess(note.trim().isEmpty ? 'تم حذف الملاحظة' : 'تم حفظ الملاحظة')),
-    );
-  }
-
-  Future<void> delete(OrderEntity order) async {
-    safeEmit(const SubmissionLoading());
-    final r = await _delete(order.id);
-    r.fold(
-      (f) => safeEmit(SubmissionFailure(f.message)),
-      (_) => safeEmit(SubmissionSuccess('تم حذف الطلب #${order.orderNumber}')),
     );
   }
 }

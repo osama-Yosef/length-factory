@@ -214,8 +214,7 @@ class _ImagePickerBox extends StatelessWidget {
         children: [
           Icon(Icons.add_a_photo_outlined, size: 36, color: AppColors.primary),
           SizedBox(height: 8),
-          Text('اضغط لإضافة صورة',
-              style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+          Text('اضغط لإضافة صورة', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
         ],
       );
     }

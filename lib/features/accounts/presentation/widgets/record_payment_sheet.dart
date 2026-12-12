@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/cubit/submission_state.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -7,10 +8,11 @@ import '../../../../core/utils/format_utils.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../auth/domain/entities/user_entity.dart';
-import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../domain/usecases/accounts_usecases.dart';
 import '../cubit/account_actions_cubit.dart';
 
-/// Admin records a payment from a customer. Requires [AccountActionsCubit].
+/// Admin records a payment from a customer (callable `recordPayment`, T096).
+/// Requires [AccountActionsCubit].
 class RecordPaymentSheet extends StatefulWidget {
   final UserEntity customer;
   const RecordPaymentSheet({super.key, required this.customer});
@@ -35,6 +37,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+  // Same key for every retry of this form, so a double tap or a flaky network never
+  // records the payment twice (the server stores the first result for this key).
+  final _idempotencyKey = const Uuid().v4();
   bool _submitted = false;
 
   double get _amount => double.tryParse(_amountCtrl.text.trim()) ?? 0;
@@ -48,13 +53,11 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    final admin = context.read<AuthCubit>().state.user;
-    if (admin == null) return;
     _submitted = true;
     context.read<AccountActionsCubit>().recordPayment(
           customer: widget.customer,
-          admin: admin,
           amount: _amount,
+          idempotencyKey: _idempotencyKey,
           notes: _notesCtrl.text,
         );
   }
@@ -93,8 +96,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                           style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
                       const Spacer(),
                       Text(FormatUtils.currency(balance),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w900, color: AppColors.error, fontSize: 16)),
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.error, fontSize: 16)),
                     ],
                   ),
                 ),
@@ -131,6 +133,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _notesCtrl,
+                  maxLength: RecordPaymentUseCase.maxNoteLength,
                   decoration: const InputDecoration(
                     labelText: 'ملاحظات (اختياري)',
                     hintText: 'مثال: نقدًا / تحويل بنكي',

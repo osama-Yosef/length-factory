@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f4f4"/><stop offset=".55" stop-color="#bdbdbd"/><stop offset="1" stop-color="#6e6e6e"/>
+    </linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="610" cy="720" rx="470" ry="40" fill="#000" opacity=".35"/>
+  <path d="M140 660 L1000 640 L990 690 L170 705 Z" fill="#9a9a9a"/>
+  <path d="M150 620 C150 470 330 330 620 300 L1010 285 C1050 284 1070 310 1060 345 L1010 560 C1000 610 960 640 900 640 L200 660 C170 662 150 645 150 620 Z" fill="url(#g)"/>
+  <path d="M240 560 C300 450 520 380 900 360" stroke="url(#h)" stroke-width="18" fill="none" stroke-linecap="round"/>
+  <path d="M430 300 C430 190 520 150 640 150 L900 150 C960 150 990 180 985 230 L975 290 L880 292 L885 235 L640 235 C570 235 540 260 540 300 Z M640 470 m-70 0 a70 70 0 1 0 140 0 a70 70 0 1 0 -140 0" fill="url(#g)" fill-rule="evenodd"/>
+  <path d="M600 175 L880 175" stroke="#fff" stroke-opacity=".5" stroke-width="10" stroke-linecap="round"/>
+</svg>

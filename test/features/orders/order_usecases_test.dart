@@ -16,43 +16,6 @@ void main() {
   setUpAll(() => registerFallbackValue(order()));
   setUp(() => repo = MockOrderRepository());
 
-  group('PlaceOrderUseCase', () {
-    test('computes the total and assigns an order number', () async {
-      when(() => repo.placeOrder(any())).thenAnswer(
-        (inv) async => Right(inv.positionalArguments.first as OrderEntity),
-      );
-      final useCase = PlaceOrderUseCase(repo, () => 'NUM1');
-
-      final result = await useCase(const PlaceOrderParams(
-        customerId: 'u1',
-        customerName: 'أحمد',
-        customerPhone: '010',
-        note: '  ',
-        items: [
-          OrderItemEntity(productId: 'a', productName: 'A', productImage: '', unitPrice: 10, quantity: 3),
-          OrderItemEntity(productId: 'b', productName: 'B', productImage: '', unitPrice: 5, quantity: 2),
-        ],
-      ));
-
-      final placed = result.getOrElse(() => throw 'failed');
-      expect(placed.totalPrice, 40);
-      expect(placed.orderNumber, 'NUM1');
-      expect(placed.status, 'pending');
-      expect(placed.customerNote, isNull);
-    });
-
-    test('rejects an empty cart without calling the repository', () async {
-      final result = await PlaceOrderUseCase(repo, () => 'x')(const PlaceOrderParams(
-        customerId: 'u1',
-        customerName: '',
-        customerPhone: '',
-        items: [],
-      ));
-      expect(result.isLeft(), isTrue);
-      verifyNever(() => repo.placeOrder(any()));
-    });
-  });
-
   group('UpdateOrderStatusUseCase', () {
     test('allows valid transitions', () async {
       when(() => repo.updateStatus(any(), any())).thenAnswer((_) async => const Right(unit));

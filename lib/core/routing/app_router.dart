@@ -9,7 +9,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/shell/presentation/admin_shell.dart';
-import '../../features/shell/presentation/customer_shell.dart';
+import '../../features/shell/presentation/order_on_website_screen.dart';
 import '../../features/shell/presentation/worker_shell.dart';
 import 'app_routes.dart';
 
@@ -48,7 +48,8 @@ class AppRouter {
         GoRoute(path: AppRoutes.login, builder: (_, __) => const LoginScreen()),
         GoRoute(path: AppRoutes.register, builder: (_, __) => const RegisterScreen()),
         GoRoute(path: AppRoutes.adminHome, builder: (_, __) => const AdminShell()),
-        GoRoute(path: AppRoutes.customerHome, builder: (_, __) => const CustomerShell()),
+        // Customers order on the website (T121): the app only points them there.
+        GoRoute(path: AppRoutes.customerHome, builder: (_, __) => const OrderOnWebsiteScreen()),
         GoRoute(path: AppRoutes.workerHome, builder: (_, __) => const WorkerShell()),
       ],
       redirect: (context, state) => redirectFor(authCubit.state, state.matchedLocation),

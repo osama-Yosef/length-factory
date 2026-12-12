@@ -51,6 +51,9 @@ class AuthCubit extends Cubit<AuthState> {
     await _signOut(const NoParams());
   }
 
+  /// Signs out an account that may not use this app (e.g. a customer on the factory screen).
+  Future<void> rejectSession(String message) => _forceSignOut(message);
+
   Future<void> signOut() async {
     emit(const AuthState.unauthenticated());
     await _signOut(const NoParams());

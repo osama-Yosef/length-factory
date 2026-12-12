@@ -96,8 +96,7 @@ class _PaymentTile extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(FormatUtils.dateTime(date),
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+          Text(FormatUtils.dateTime(date), style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
           if (notes != null && notes!.isNotEmpty)
             Text(notes!, style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary)),
         ],

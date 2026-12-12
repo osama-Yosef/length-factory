@@ -28,8 +28,7 @@ class SignInUseCase extends UseCase<Unit, SignInParams> {
   SignInUseCase(this._repo);
 
   @override
-  Future<Either<Failure, Unit>> call(SignInParams p) =>
-      _repo.signIn(email: p.email.trim(), password: p.password);
+  Future<Either<Failure, Unit>> call(SignInParams p) => _repo.signIn(email: p.email.trim(), password: p.password);
 }
 
 class RegisterParams extends Equatable {

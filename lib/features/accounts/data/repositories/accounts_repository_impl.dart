@@ -2,15 +2,18 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/errors/error_mapper.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/services/functions_client.dart';
 import '../../../auth/domain/entities/user_entity.dart';
+import '../../domain/entities/ledger_entry_entity.dart';
 import '../../domain/entities/payment_entity.dart';
 import '../../domain/repositories/accounts_repository.dart';
 import '../datasources/accounts_remote_data_source.dart';
 
 class AccountsRepositoryImpl implements AccountsRepository {
   final AccountsRemoteDataSource _remote;
+  final FunctionsClient _functions;
 
-  AccountsRepositoryImpl(this._remote);
+  AccountsRepositoryImpl(this._remote, this._functions);
 
   @override
   Stream<List<UserEntity>> watchCustomers() => guardStream(_remote.watchCustomers());
@@ -19,33 +22,55 @@ class AccountsRepositoryImpl implements AccountsRepository {
   Stream<List<UserEntity>> watchStaff() => guardStream(_remote.watchStaff());
 
   @override
-  Stream<List<PaymentEntity>> watchPayments(String customerId) =>
-      guardStream(_remote.watchPayments(customerId));
+  Stream<List<PaymentEntity>> watchPayments(String customerId) => guardStream(_remote.watchPayments(customerId));
 
   @override
-  Future<Either<Failure, Unit>> recordPayment({
+  Future<Either<Failure, int>> recordPayment({
     required String customerId,
-    required double amount,
-    required String adminId,
-    required String adminName,
-    String? notes,
+    required int amountCents,
+    required String idempotencyKey,
+    String? note,
   }) =>
-      guard(() async {
-        await _remote.recordPayment(
-          customerId: customerId,
-          amount: amount,
-          adminId: adminId,
-          adminName: adminName,
-          notes: notes,
-        );
-        return unit;
-      });
+      _functions.call(
+        'recordPayment',
+        {
+          'customerId': customerId,
+          'amountCents': amountCents,
+          'idempotencyKey': idempotencyKey,
+          if (note != null && note.isNotEmpty) 'note': note,
+        },
+        (data) => ((data as Map)['balanceAfterCents'] as num).toInt(),
+      );
 
   @override
   Future<Either<Failure, Unit>> setUserActive(String uid, bool isActive) => guard(() async {
         await _remote.setUserActive(uid, isActive);
         return unit;
       });
+
+  @override
+  Stream<List<LedgerEntryEntity>> watchLedger(String customerId) => guardStream(_remote.watchLedger(customerId));
+
+  @override
+  Future<Either<Failure, int>> adjustBalance({
+    required String customerId,
+    required int amountCents,
+    required String reason,
+    required String idempotencyKey,
+  }) =>
+      _functions.call(
+        'adjustBalance',
+        {'customerId': customerId, 'amountCents': amountCents, 'reason': reason, 'idempotencyKey': idempotencyKey},
+        (data) => ((data as Map)['balanceAfterCents'] as num).toInt(),
+      );
+
+  @override
+  Future<Either<Failure, Unit>> setCustomerActive(String customerId, bool active) =>
+      _functions.call('setCustomerActive', {'customerId': customerId, 'active': active}, (_) => unit);
+
+  @override
+  Future<Either<Failure, Unit>> setCustomerVerified(String customerId, bool verified) =>
+      _functions.call('setCustomerVerified', {'customerId': customerId, 'verified': verified}, (_) => unit);
 
   @override
   Future<Either<Failure, Unit>> createStaffAccount({

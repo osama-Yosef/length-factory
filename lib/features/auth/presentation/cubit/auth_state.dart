@@ -15,11 +15,9 @@ class AuthState extends Equatable {
 
   const AuthState.unknown() : this._(status: AuthStatus.unknown);
 
-  const AuthState.authenticated(UserEntity user)
-      : this._(status: AuthStatus.authenticated, user: user);
+  const AuthState.authenticated(UserEntity user) : this._(status: AuthStatus.authenticated, user: user);
 
-  const AuthState.unauthenticated([String? message])
-      : this._(status: AuthStatus.unauthenticated, message: message);
+  const AuthState.unauthenticated([String? message]) : this._(status: AuthStatus.unauthenticated, message: message);
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
 

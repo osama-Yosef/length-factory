@@ -6,15 +6,16 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?style=flat-square&logo=dart&logoColor=white)](https://dart.dev)
-[![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://firebase.google.com)
-[![Platforms](https://img.shields.io/badge/Platforms-Android%20·%20Windows-3DDC84?style=flat-square)](#getting-started)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore%20·%20Functions-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://firebase.google.com)
+[![Platforms](https://img.shields.io/badge/Platforms-Web%20·%20Android%20·%20Windows-3DDC84?style=flat-square)](#getting-started)
 [![License](https://img.shields.io/badge/License-MIT-8B5CF6?style=flat-square)](LICENSE)
 
-**Order and inventory management for a manufacturing business.**
-Admins run products, orders, customers and payments. Customers order from a live catalog.
-Workers see only the production queue, never a price.
+**Ordering and production for a steam-iron body factory.**
+Customers configure and order on a website. Admins run the catalog, orders, offers and
+customer accounts from an app. The factory floor sees a production queue with no prices.
 
-نظام إدارة مصنع وطلبات — واجهة عربية كاملة (RTL) لثلاثة أدوار: مدير، عميل، وعامل إنتاج.
+نظام طلبات وتصنيع لمصنع أجسام مكاوي البخار: موقع للعملاء، وتطبيق للإدارة، وشاشة للمصنع. واجهة عربية كاملة (RTL).
 
 [Overview](#overview) · [Screenshots](#screenshots) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started)
 
@@ -24,18 +25,17 @@ Workers see only the production queue, never a price.
 
 ## Overview
 
-Length Factory replaces phone calls and paper order books with one app that everyone in the
-business uses. The same codebase runs on Android phones for customers and workers, and on
-Windows for the office.
+Length Factory has three surfaces on one Firebase backend:
 
-| Role | What they do in the app |
-|:--|:--|
-| **Admin** | Live dashboard, product catalog and stock, every order, customer balances and payments, staff accounts |
-| **Customer** | Browse the catalog, add to cart, check out on account, follow orders and see their balance |
-| **Worker** | A first-in, first-out production queue with start / finish actions and private notes. No prices, no balances |
+| Surface | Who | What it does |
+|:--|:--|:--|
+| **Website** (`site/`, Next.js) | Customers | Browse models, pick a thickness and two colours with a live recoloured preview, see the price and delivery estimate, order, follow orders, see their account |
+| **Admin app** (Flutter, Android and Windows) | Admins | Dashboard, catalog with images and masks, offers and bundles, order approval and cancellation, invoices and WhatsApp messages, customer balances and payments, staff |
+| **Factory screen** (Flutter web, Windows or Android) | Workers | The production queue: customer, quantities and colours, and three buttons (cut, weld, paint). No prices, ever |
 
-Every money or stock change (checkout, payment, cancellation, deletion) runs inside a single
-Firestore transaction, so a customer's balance and the stock count can never drift apart.
+Every price, total, charge and balance is computed on the server (Cloud Functions). The
+clients only show what the server decided, and Firestore rules block any direct write to
+money or order state.
 
 ## Screenshots
 
@@ -81,215 +81,146 @@ Firestore transaction, so a customer's balance and the stock count can never dri
 
 ## Features
 
-**Authentication and access**
-- Email / password sign-in with password reset
-- Automatic routing to the Admin, Customer or Worker shell based on the user's role
-- Suspended accounts are signed out immediately and cannot sign back in
-- Customers register themselves; Admin and Worker accounts are created by an admin without logging the admin out
-- Firestore security rules enforce every permission at the database level, not only in the UI
+**Website (customers)**
+- Sign up and sign in with a strong-password check; the session is remembered
+- Model pages with thickness and body/accessory colour pickers; the image recolours instantly (mask-based compositing), with reduced-motion support
+- Live price breakdown (thickness price + premium colour surcharges − offer) and the current delivery estimate (3–8 working days, from the factory's load)
+- Cart synced to the account and re-priced live; the server prices the order again on confirm and asks again if anything changed
+- Offers page: discounts with the old price struck through and a countdown, and bundles with a per-model selector that adds one bundle line
+- Orders with a status timeline, and an account page with the balance and statement (read-only; the admin controls it)
+- A new customer's first order waits for the factory's approval
 
-**Admin**
-- Dashboard: today's and total sales, outstanding dues, order counters, low-stock alerts, 7-day sales bar chart, order status pie chart
-- Products: add, edit, hide and restore; image upload to Cloudinary; filters for available, low, out of stock and hidden
-- Orders: search, status and payment filters with counts, status flow, payment status, delete, PDF invoice (print or share)
-- Cancelling or deleting an order reverses it completely: the amount leaves the customer's balance and the stock comes back, atomically
-- Customers: balances, record payments, payment history, order history, activate / deactivate
-- Team: create Worker or Admin accounts and switch them on or off
+**Admin app**
+- Dashboard: sales from charged orders, dues, open orders against factory capacity
+- Catalog: models, thicknesses, colours with surcharges, base image and colour masks, combo photos, draft / published
+- Offers: percent or amount discounts on chosen models, and bundles of 2–10 pieces with an optional premium-colour surcharge; scheduled start and end
+- Orders: filters by status, production stage and date; approve or reject first orders; cancel with a full ledger reversal; mark delivered; PDF invoice or work order; WhatsApp message with or without prices
+- Customers: ledger-based balances, payments, adjustments, verify or suspend; staff accounts
+- Customers who sign in to the app are pointed to the website
 
-**Customer**
-- Responsive product grid with live search and stock badges
-- Product page with live price and stock; the quantity picker cannot exceed what is available
-- Cart that stays in sync with the catalog (price changes, stock, hidden products)
-- Checkout on account showing the balance before and after, with an optional note
-- Order list with status filter, order details and PDF invoice
-- Account page with live balance, editable name and phone, and payment history
-
-**Worker**
-- Production queue of pending and in-progress orders, oldest first, with counters
-- Start / finish with confirmation
-- Private notes that only the admin can read, and a printable work order without prices
+**Factory screen**
+- Oldest first, live, readable on a big screen
+- Steps only in order (cut → weld → paint), with who and when, and a 5-minute undo
+- Offline banner; buttons stay disabled until the connection is back
 
 ## Roles and permissions
 
 | Capability | Admin | Customer | Worker |
 |:--|:-:|:-:|:-:|
-| Manage products | ✅ | – | – |
-| View products | ✅ | ✅ | ✅ name and quantity only |
-| Place orders | – | ✅ | – |
-| View orders | ✅ all | ✅ own | ✅ active only |
-| See prices and balances | ✅ | ✅ own | never |
-| Record payments | ✅ | – | – |
-| Change order status | ✅ | – | ✅ start / finish |
-| Cancel or delete orders | ✅ | – | – |
-| Worker notes | read | – | write |
-| Manage customers and staff | ✅ | – | – |
+| Catalog and offers | manage | view published | – |
+| Place orders | – | ✅ (website) | – |
+| View orders | ✅ all | ✅ own | production copy only (no prices) |
+| Prices and balances | ✅ | ✅ own, read-only | never |
+| Approve, cancel, deliver orders | ✅ | – | – |
+| Payments and adjustments | ✅ | – | – |
+| Production steps | – | – | ✅ in order, with undo |
+
+Roles are custom claims set by Cloud Functions. The rules are tested row by row
+(`functions/test/rules`) against `specs/001-customer-website-orders/contracts/firestore-access.md`.
 
 ## Tech stack
 
 | Area | Choice |
 |:--|:--|
-| Framework | Flutter, Dart |
-| Architecture | Clean Architecture, feature-first (`data` / `domain` / `presentation`) |
-| State management | Cubit (`flutter_bloc`) |
-| Dependency injection | `get_it` |
-| Error handling | `dartz` `Either<Failure, T>` returned from every use case |
-| Backend | Firebase Authentication, Cloud Firestore |
-| Images | Cloudinary REST upload through `dio`, cached with `cached_network_image` |
-| Navigation | `go_router` with a role-based redirect driven by `AuthCubit` |
-| Charts | `fl_chart` |
-| Invoices | `pdf` + `printing` |
-| UI | Material 3, Cairo font (`google_fonts`), full RTL |
-| Tests | `flutter_test`, `bloc_test`, `mocktail`, `fake_cloud_firestore` |
+| Website | Next.js 16 (App Router, ISR with tag revalidation), React 19, Tailwind CSS 4, Motion |
+| Backend | Cloud Functions for Firebase (TypeScript callables, triggers, scheduled jobs), Firestore, Identity Platform, App Check |
+| Shared logic | `packages/shared` (`@lf/shared`): pricing, offers, delivery estimate and Zod schemas, used by the site and the functions; Flutter runs the same pricing cases |
+| Admin app and factory screen | Flutter, Clean Architecture, Cubit (`flutter_bloc`), `get_it`, `dartz`, `go_router` |
+| Images | Cloudinary, signed uploads only (signature from a callable) |
+| Documents | `pdf` + `printing` (invoice and work order) |
+| Tests | Vitest (shared, functions on the emulator, rules), Playwright + axe (website end to end and accessibility), Lighthouse CI, `flutter_test` / `bloc_test` / `mocktail` |
 
 ## Architecture
 
-Each feature is split into three layers, and dependencies only point inwards:
-**Presentation → Domain ← Data**.
-
 ```
-┌──────────────────────────── PRESENTATION ────────────────────────────┐
-│  Screens / widgets  ──►  Cubits                                      │
-│  OrdersCubit, CheckoutCubit, CartCubit, AuthCubit, ...               │
-└──────────────────────────────────┬───────────────────────────────────┘
-                                   │ calls
-┌──────────────────────────────── DOMAIN ──────────────────────────────┐
-│  Use cases   PlaceOrderUseCase, RecordPaymentUseCase, ...            │
-│  Entities    UserEntity, ProductEntity, OrderEntity, ...             │
-│  Repository contracts (abstract)            pure Dart, no Firebase   │
-└──────────────────────────────────▲───────────────────────────────────┘
-                                   │ implements
-┌───────────────────────────────── DATA ───────────────────────────────┐
-│  Repository implementations   exceptions ➜ Either<Failure, T>        │
-│  Remote data sources          Firestore transactions, FirebaseAuth   │
-│  Models (toMap / fromMap) · services (Cloudinary upload, PDF)        │
-└──────────────────────────────────────────────────────────────────────┘
-                    Wiring: GetIt  (lib/core/di/injection.dart)
+          Customers                     Admins                     Factory floor
+              │                           │                              │
+   ┌──────────▼──────────┐   ┌────────────▼───────────┐   ┌──────────────▼───────────┐
+   │  site/  (Next.js)    │   │  Flutter admin app      │   │  Flutter factory screen   │
+   │  ISR pages, cart     │   │  Android · Windows      │   │  web · Windows · Android  │
+   └──────────┬──────────┘   └────────────┬───────────┘   └──────────────┬───────────┘
+              │      callables, and reads the rules allow                 │ productionOrders only
+   ┌──────────▼─────────────────────────────▼────────────────────────────▼────────────┐
+   │  Cloud Functions: placeOrder, approveOrder, cancelOrder, recordPayment,           │
+   │  advanceProductionStep, ... · triggers: onModelWrite, onOfferWrite, ...           │
+   │  @lf/shared pricing · ledger · security events · site revalidation               │
+   └───────────────────────────────────────┬──────────────────────────────────────────┘
+                                           │
+                    Firestore (rules: no client writes to money or order state)
 ```
 
-Key decisions:
-
-- **The domain layer has no Firebase imports.** Status flow, validation and dashboard math are unit-tested without emulators.
-- **Atomic transactions** for checkout, payments, cancellation and deletion.
-- **Real-time everywhere.** Cubits listen to Firestore streams, so a customer's balance updates the moment an admin records a payment.
-- **Soft deletes for products**, so old orders keep showing the right name and price.
-- **Order items are snapshots** of the product at order time.
-- Screen-level Cubits are GetIt factories closed by `BlocProvider`; `AuthCubit` and `CartCubit` are app-wide singletons.
+- **Money on the server.** `placeOrder` prices orders with the shared pricing code. Every charge, payment, adjustment and reversal is a `ledger` entry, and the balance is updated in the same transaction.
+- **Workers never receive a price.** Approved orders are copied to `productionOrders` without any money field, and workers cannot read `orders`.
+- **Static, fresh pages.** Catalog and offer pages are cached and refreshed by tag when the admin saves (`/api/revalidate`), plus an hourly job for offers that start or end.
+- **Audit trail.** Sign-ins, failures, approvals, cancellations and offer changes go to `securityEvents`.
 
 <details>
-<summary><b>Project structure</b></summary>
+<summary><b>Repository layout</b></summary>
 
 ```
-lib/
-├── core/
-│   ├── constants/     collections, roles, statuses, Cloudinary config
-│   ├── cubit/         SubmissionState, LoadStatus, SafeEmit mixin
-│   ├── di/            GetIt registrations
-│   ├── errors/        exceptions, failures, exception → failure mapper
-│   ├── network/       Dio client and error mapping
-│   ├── routing/       AppRouter (go_router) and role redirects
-│   ├── services/      image upload (Cloudinary)
-│   ├── theme/         colors and theme
-│   ├── usecase/       UseCase / StreamUseCase base classes
-│   ├── utils/         formatting, validators, stream helpers
-│   └── widgets/       shared widgets
-├── features/
-│   ├── auth/          session, login, register, splash
-│   ├── products/      catalog, admin product management, storefront
-│   ├── cart/          cart
-│   ├── orders/        checkout, order lists, details, worker queue, PDF invoice
-│   ├── accounts/      customers, payments, staff, customer profile
-│   ├── dashboard/     stats and charts
-│   └── shell/         Admin / Customer / Worker navigation shells
-├── app.dart
-├── firebase_options.dart
-└── main.dart
+site/                 Next.js website (customers)
+  src/app/(site)/     pages: home, models, offers, cart, orders, account, auth
+  src/components/     model preview, pickers, cart, offers, UI
+  tests/e2e/          Playwright: order flow and accessibility
+functions/            Cloud Functions (callables, triggers, scheduled) and their tests
+packages/shared/      @lf/shared: pricing, offers, delivery, schemas
+lib/                  Flutter: admin app (main.dart) and factory screen (main_factory.dart)
+  features/           auth, catalog, offers, orders, accounts, dashboard, production, shell
+emulator-seed/        local demo data for the emulators (fake accounts)
+specs/                spec, plan, data model, contracts, tasks, quickstart
+docs/                 security setup and deployment guides
 ```
-</details>
-
-<details>
-<summary><b>Firestore data model</b></summary>
-
-**`users/{uid}`**
-```json
-{ "name": "string", "phone": "string", "email": "string",
-  "role": "admin | customer | worker", "balance": 0.0,
-  "createdAt": "timestamp", "isActive": true }
-```
-
-**`products/{id}`**
-```json
-{ "name": "string", "nameLower": "string", "image": "string (URL)",
-  "price": 0.0, "description": "string", "quantity": 0,
-  "createdAt": "timestamp", "isActive": true }
-```
-
-**`orders/{id}`**
-```json
-{ "orderNumber": "string", "customerId": "uid", "customerName": "snapshot", "phone": "snapshot",
-  "items": [ { "productId": "string", "productName": "snapshot", "productImage": "snapshot",
-               "unitPrice": 0.0, "quantity": 0 } ],
-  "totalPrice": 0.0,
-  "status": "pending | preparing | completed | cancelled",
-  "paymentStatus": "unpaid | partially_paid | paid",
-  "workerNote": "admin-visible only", "customerNote": "string | null",
-  "createdAt": "timestamp", "completedAt": "timestamp | null" }
-```
-
-**`payments/{id}`**
-```json
-{ "customerId": "uid", "amount": 0.0, "date": "timestamp",
-  "adminId": "string", "adminName": "string", "notes": "string | null" }
-```
-</details>
-
-<details>
-<summary><b>Security rules (highlights)</b></summary>
-
-| Rule | How |
-|:--|:--|
-| A customer can only create orders for themselves | `customerId == request.auth.uid` |
-| A customer cannot change their own role | `request.resource.data.role == resource.data.role` |
-| A worker can only update `status`, `completedAt`, `workerNote` | `affectedKeys().hasOnly([...])` |
-| A worker cannot read `payments` | no rule granted |
-| A customer can only decrease product `quantity` | `quantity < resource.data.quantity && quantity >= 0` |
 </details>
 
 ## Getting started
 
-**Requirements:** Flutter 3.24+, a Firebase project, Node.js with the Firebase CLI.
+**Requirements:** Node.js 20+, Java 21+ (for the Firestore emulator), Firebase CLI, Flutter 3.24+.
 
-```bash
-git clone https://github.com/osama-Yosef/length-factory.git
-cd length-factory
-flutter pub get
+```powershell
+npm install
 
-# Connect your Firebase project (generates lib/firebase_options.dart)
-dart pub global activate flutterfire_cli
-flutterfire configure
+# Emulators (Auth, Firestore, Functions) and demo data
+npm run emulators          # terminal 1
+npm run seed               # terminal 2 (fake accounts, see emulator-seed/README.md)
 
-# Deploy rules and indexes
-firebase deploy --only firestore:rules,firestore:indexes
+# Website on http://localhost:3000
+npm run dev -w site
 
-flutter run                 # Android
-flutter run -d windows      # Windows
+# Admin app against the emulators
+flutter run -d windows --dart-define=USE_EMULATORS=true
+
+# Factory screen on http://localhost:5050
+flutter run -d chrome -t lib/main_factory.dart --web-port 5050 --dart-define=USE_EMULATORS=true
 ```
 
-- **Images:** create an unsigned Cloudinary upload preset named `length_factory` and set your cloud name in `lib/core/constants/app_constants.dart`.
-- **First admin:** register from the app (this creates a customer), change `role` to `"admin"` on that user's document in Firestore, then sign in again.
-- **Windows build:** set `$env:CMAKE_POLICY_VERSION_MINIMUM="3.5"` before `flutter run -d windows`.
+The admin app sends customers to the website. Pass its address at build time with
+`--dart-define=SITE_URL=https://your-domain`.
 
-Run the tests with `flutter test`.
+**Tests**
+
+```powershell
+npm test -w @lf/shared
+npm test -w functions                # with the emulators running
+npm run test:rules -w functions
+npm test -w site
+npm run test:e2e -w site             # Playwright + axe, with the emulators and demo data
+npm run lighthouse -w site           # after `npm run build -w site`
+flutter test
+```
+
+**Going live:** follow [docs/security-setup.md](docs/security-setup.md) (Identity Platform,
+App Check, Cloudinary, secrets), then [docs/deploy.md](docs/deploy.md) (migration, rules,
+functions, website, factory screen).
 
 ## Roadmap
 
-- [x] Clean Architecture foundation, Firebase, auth and role routing
-- [x] Admin panel: dashboard, products, orders, customers and payments
-- [x] Customer panel: store, cart, checkout, orders, account
-- [x] Worker panel: production queue, status updates, notes
-- [x] Staff management, full order reversal, charts, PDF invoices
+- [x] Admin app: dashboard, catalog, orders, customers and payments, staff
+- [x] Factory screen: production queue without prices, steps in order, undo
+- [x] Customer website: configurator with live recolour, cart, server-priced orders, approvals
+- [x] Ledger-based accounts, cancellations with reversal, invoices and WhatsApp messages
+- [x] Offers and bundles with scheduled start and end
 - [ ] Push notifications (FCM)
 - [ ] Excel customer reports and a QR code per order
-- [ ] Cloud Functions for server-side validation
 
 ## Author
 

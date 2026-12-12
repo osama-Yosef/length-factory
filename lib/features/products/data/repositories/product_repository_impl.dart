@@ -23,15 +23,13 @@ class ProductRepositoryImpl implements ProductRepository {
       });
 
   @override
-  Future<Either<Failure, Unit>> updateProduct(ProductEntity product, {String? newImagePath}) =>
-      guard(() async {
+  Future<Either<Failure, Unit>> updateProduct(ProductEntity product, {String? newImagePath}) => guard(() async {
         await _remote.updateProduct(ProductModel.fromEntity(product), newImagePath: newImagePath);
         return unit;
       });
 
   @override
-  Future<Either<Failure, Unit>> setProductActive(String productId, bool isActive) =>
-      guard(() async {
+  Future<Either<Failure, Unit>> setProductActive(String productId, bool isActive) => guard(() async {
         await _remote.setActive(productId, isActive);
         return unit;
       });

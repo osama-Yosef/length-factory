@@ -18,8 +18,7 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
 
   ProductRemoteDataSourceImpl(this._firestore, this._uploader);
 
-  CollectionReference<Map<String, dynamic>> get _col =>
-      _firestore.collection(FirestoreCollections.products);
+  CollectionReference<Map<String, dynamic>> get _col => _firestore.collection(FirestoreCollections.products);
 
   @override
   Stream<List<ProductModel>> watchProducts({required bool activeOnly}) {
@@ -61,6 +60,5 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   }
 
   @override
-  Future<void> setActive(String productId, bool isActive) =>
-      _col.doc(productId).update({'isActive': isActive});
+  Future<void> setActive(String productId, bool isActive) => _col.doc(productId).update({'isActive': isActive});
 }

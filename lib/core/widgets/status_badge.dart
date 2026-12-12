@@ -13,9 +13,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = isPayment ? AppColors.forPaymentStatus(status) : AppColors.forOrderStatus(status);
-    final bg = isPayment
-        ? AppColors.softForPaymentStatus(status)
-        : AppColors.softForOrderStatus(status);
+    final bg = isPayment ? AppColors.softForPaymentStatus(status) : AppColors.softForOrderStatus(status);
     final label = isPayment ? FormatUtils.paymentStatus(status) : FormatUtils.orderStatus(status);
 
     return AppBadge(label: label, foreground: fg, background: bg);

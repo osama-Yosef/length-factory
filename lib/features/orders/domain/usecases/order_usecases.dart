@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/services/functions_client.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../entities/order_entity.dart';
 import '../repositories/order_repository.dart';
@@ -40,58 +41,6 @@ class WatchOrdersUseCase extends StreamUseCase<List<OrderEntity>, OrdersQuery> {
         CustomerOrdersQuery(:final customerId) => _repo.watchCustomerOrders(customerId),
         WorkerQueueQuery() => _repo.watchWorkerQueue(),
       };
-}
-
-// ───────────────────────── Place order ─────────────────────────
-
-class PlaceOrderParams extends Equatable {
-  final String customerId;
-  final String customerName;
-  final String customerPhone;
-  final List<OrderItemEntity> items;
-  final String? note;
-
-  const PlaceOrderParams({
-    required this.customerId,
-    required this.customerName,
-    required this.customerPhone,
-    required this.items,
-    this.note,
-  });
-
-  @override
-  List<Object?> get props => [customerId, items, note];
-}
-
-class PlaceOrderUseCase extends UseCase<OrderEntity, PlaceOrderParams> {
-  final OrderRepository _repo;
-  final String Function() _orderNumberGenerator;
-
-  PlaceOrderUseCase(this._repo, this._orderNumberGenerator);
-
-  @override
-  Future<Either<Failure, OrderEntity>> call(PlaceOrderParams p) async {
-    if (p.items.isEmpty) return const Left(ValidationFailure('السلة فارغة'));
-    if (p.items.any((i) => i.quantity <= 0)) {
-      return const Left(ValidationFailure('كمية غير صحيحة في أحد المنتجات'));
-    }
-    final total = p.items.fold<double>(0, (s, i) => s + i.lineTotal);
-    final note = p.note?.trim();
-    final order = OrderEntity(
-      id: '',
-      orderNumber: _orderNumberGenerator(),
-      customerId: p.customerId,
-      customerName: p.customerName,
-      customerPhone: p.customerPhone,
-      items: p.items,
-      totalPrice: total,
-      status: OrderStatus.pending,
-      paymentStatus: PaymentStatus.unpaid,
-      customerNote: (note == null || note.isEmpty) ? null : note,
-      createdAt: DateTime.now(),
-    );
-    return _repo.placeOrder(order);
-  }
 }
 
 // ───────────────────────── Mutations ─────────────────────────
@@ -154,8 +103,7 @@ class SetWorkerNoteUseCase extends UseCase<Unit, SetWorkerNoteParams> {
   SetWorkerNoteUseCase(this._repo);
 
   @override
-  Future<Either<Failure, Unit>> call(SetWorkerNoteParams p) =>
-      _repo.setWorkerNote(p.orderId, p.note.trim());
+  Future<Either<Failure, Unit>> call(SetWorkerNoteParams p) => _repo.setWorkerNote(p.orderId, p.note.trim());
 }
 
 class DeleteOrderUseCase extends UseCase<Unit, String> {
@@ -164,4 +112,74 @@ class DeleteOrderUseCase extends UseCase<Unit, String> {
 
   @override
   Future<Either<Failure, Unit>> call(String orderId) => _repo.deleteOrder(orderId);
+}
+
+// ───────────────────────── Approval (T075) ─────────────────────────
+// Website orders from new customers wait for the factory. Approving starts production
+// on the server (ledger charge + production order, and verifies the customer); the
+// app never writes these changes to Firestore directly.
+
+class ApproveOrderUseCase extends UseCase<Unit, String> {
+  final FunctionsClient _fn;
+  ApproveOrderUseCase(this._fn);
+
+  @override
+  Future<Either<Failure, Unit>> call(String orderId) => _fn.call('approveOrder', {'orderId': orderId}, (_) => unit);
+}
+
+class RejectOrderParams extends Equatable {
+  final String orderId;
+  final String reason;
+  const RejectOrderParams(this.orderId, this.reason);
+
+  @override
+  List<Object?> get props => [orderId, reason];
+}
+
+class RejectOrderUseCase extends UseCase<Unit, RejectOrderParams> {
+  final FunctionsClient _fn;
+  RejectOrderUseCase(this._fn);
+
+  static const int minReason = 3;
+  static const int maxReason = 300;
+
+  @override
+  Future<Either<Failure, Unit>> call(RejectOrderParams p) async {
+    final reason = p.reason.trim();
+    if (reason.length < minReason || reason.length > maxReason) {
+      return const Left(ValidationFailure('اكتب سبب الرفض (من 3 لـ 300 حرف)'));
+    }
+    return _fn.call('rejectOrder', {'orderId': p.orderId, 'reason': reason}, (_) => unit);
+  }
+}
+
+// ───────────────────────── Cancel / deliver (T110) ─────────────────────────
+
+/// Cancels on the server (callable `cancelOrder`): reverses the charge if there was
+/// one and frees the factory slot. Returns the reversed amount in cents (0 if none).
+class CancelOrderUseCase extends UseCase<int, RejectOrderParams> {
+  final FunctionsClient _fn;
+  CancelOrderUseCase(this._fn);
+
+  @override
+  Future<Either<Failure, int>> call(RejectOrderParams p) async {
+    final reason = p.reason.trim();
+    if (reason.length < RejectOrderUseCase.minReason || reason.length > RejectOrderUseCase.maxReason) {
+      return const Left(ValidationFailure('اكتب سبب الإلغاء (من 3 لـ 300 حرف)'));
+    }
+    return _fn.call(
+      'cancelOrder',
+      {'orderId': p.orderId, 'reason': reason},
+      (data) => ((data as Map)['reversedCents'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// ready → delivered (callable `markDelivered`).
+class MarkDeliveredUseCase extends UseCase<Unit, String> {
+  final FunctionsClient _fn;
+  MarkDeliveredUseCase(this._fn);
+
+  @override
+  Future<Either<Failure, Unit>> call(String orderId) => _fn.call('markDelivered', {'orderId': orderId}, (_) => unit);
 }

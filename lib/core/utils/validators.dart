@@ -4,8 +4,7 @@ import '../constants/app_constants.dart';
 class Validators {
   Validators._();
 
-  static String? required(String? v, String message) =>
-      (v == null || v.trim().isEmpty) ? message : null;
+  static String? required(String? v, String message) => (v == null || v.trim().isEmpty) ? message : null;
 
   static String? email(String? v) {
     if (v == null || v.trim().isEmpty) return 'أدخل البريد الإلكتروني';
@@ -13,6 +12,15 @@ class Validators {
     return ok ? null : 'صيغة بريد إلكتروني غير صحيحة';
   }
 
+  /// Sign-in only checks that something was typed: existing accounts may still
+  /// have older, shorter passwords (Identity Platform asks them to upgrade).
+  static String? loginPassword(String? v) {
+    if (v == null || v.isEmpty) return 'أدخل كلمة المرور';
+    return null;
+  }
+
+  /// New passwords (registration, staff accounts): at least
+  /// [AppConstants.minPasswordLength] characters.
   static String? password(String? v) {
     if (v == null || v.isEmpty) return 'أدخل كلمة المرور';
     if (v.length < AppConstants.minPasswordLength) {

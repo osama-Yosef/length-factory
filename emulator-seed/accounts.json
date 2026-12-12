@@ -1,0 +1,36 @@
+[
+  {
+    "uid": "seed-admin",
+    "email": "admin@demo.lf.test",
+    "password": "7ha6ojer8RiK9a!9",
+    "name": "مدير المصنع",
+    "phone": "01000000001",
+    "role": "admin"
+  },
+  {
+    "uid": "seed-worker",
+    "email": "worker@demo.lf.test",
+    "password": "8PdinZRPDuKEo4!9",
+    "name": "عامل التصنيع",
+    "phone": "01000000002",
+    "role": "worker"
+  },
+  {
+    "uid": "seed-alice",
+    "email": "alice@demo.lf.test",
+    "password": "28699nqAGLiRkt!9",
+    "name": "محل أليس للكي",
+    "phone": "01000000003",
+    "role": "customer",
+    "verified": true
+  },
+  {
+    "uid": "seed-bob",
+    "email": "bob@demo.lf.test",
+    "password": "6W4U7xxTapewGw!9",
+    "name": "ورشة بوب",
+    "phone": "01000000004",
+    "role": "customer",
+    "verified": false
+  }
+]

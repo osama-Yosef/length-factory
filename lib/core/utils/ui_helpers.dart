@@ -39,9 +39,7 @@ class UiHelpers {
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: icon != null
-            ? Icon(icon, size: 36, color: destructive ? AppColors.error : AppColors.primary)
-            : null,
+        icon: icon != null ? Icon(icon, size: 36, color: destructive ? AppColors.error : AppColors.primary) : null,
         title: Text(title),
         content: Text(message),
         actions: [
@@ -50,9 +48,7 @@ class UiHelpers {
             child: const Text('إلغاء'),
           ),
           ElevatedButton(
-            style: destructive
-                ? ElevatedButton.styleFrom(backgroundColor: AppColors.error)
-                : null,
+            style: destructive ? ElevatedButton.styleFrom(backgroundColor: AppColors.error) : null,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(confirmLabel),
           ),

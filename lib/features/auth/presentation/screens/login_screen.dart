@@ -14,19 +14,24 @@ import '../cubit/auth_state.dart';
 import '../widgets/auth_header.dart';
 
 class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+  /// The factory app (lib/main_factory.dart) has no customer sign-up.
+  final bool allowRegister;
+
+  const LoginScreen({super.key, this.allowRegister = true});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => sl<AuthFormCubit>(),
-      child: const LoginView(),
+      child: LoginView(allowRegister: allowRegister),
     );
   }
 }
 
 class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+  final bool allowRegister;
+
+  const LoginView({super.key, this.allowRegister = true});
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -158,13 +163,11 @@ class _LoginViewState extends State<LoginView> {
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _obscure ? 'إظهار' : 'إخفاء',
-                            icon: Icon(_obscure
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined),
+                            icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
                         ),
-                        validator: Validators.password,
+                        validator: Validators.loginPassword,
                       ),
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
@@ -182,17 +185,19 @@ class _LoginViewState extends State<LoginView> {
                           onPressed: _submit,
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('ليس لديك حساب؟'),
-                          TextButton(
-                            onPressed: () => context.push(AppRoutes.register),
-                            child: const Text('إنشاء حساب جديد'),
-                          ),
-                        ],
-                      ),
+                      if (widget.allowRegister) ...[
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('ليس لديك حساب؟'),
+                            TextButton(
+                              onPressed: () => context.push(AppRoutes.register),
+                              child: const Text('إنشاء حساب جديد'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

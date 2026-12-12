@@ -147,9 +147,7 @@ class _StaffTile extends StatelessWidget {
           ),
           isThreeLine: true,
           // ListTile caps `trailing` at 56px height — keep only the switch here.
-          trailing: isMe
-              ? null
-              : Switch(value: user.isActive, onChanged: (v) => _toggle(context, v)),
+          trailing: isMe ? null : Switch(value: user.isActive, onChanged: (v) => _toggle(context, v)),
         ),
       ),
     );
@@ -223,12 +221,9 @@ class _AddStaffSheetState extends State<_AddStaffSheet> {
                 const SizedBox(height: 16),
                 SegmentedButton<String>(
                   segments: const [
+                    ButtonSegment(value: UserRole.worker, label: Text('عامل'), icon: Icon(Icons.engineering_outlined)),
                     ButtonSegment(
-                        value: UserRole.worker, label: Text('عامل'), icon: Icon(Icons.engineering_outlined)),
-                    ButtonSegment(
-                        value: UserRole.admin,
-                        label: Text('مدير'),
-                        icon: Icon(Icons.admin_panel_settings_outlined)),
+                        value: UserRole.admin, label: Text('مدير'), icon: Icon(Icons.admin_panel_settings_outlined)),
                   ],
                   selected: {_role},
                   onSelectionChanged: (s) => setState(() => _role = s.first),
@@ -269,8 +264,7 @@ class _AddStaffSheetState extends State<_AddStaffSheet> {
                 ),
                 if (state is SubmissionFailure) ...[
                   const SizedBox(height: 12),
-                  Text(state.message,
-                      style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700)),
+                  Text(state.message, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700)),
                 ],
                 const SizedBox(height: 20),
                 PrimaryButton(

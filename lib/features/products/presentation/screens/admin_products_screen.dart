@@ -14,7 +14,10 @@ import '../widgets/product_form_sheet.dart';
 import '../widgets/stock_badge.dart';
 
 class AdminProductsScreen extends StatelessWidget {
-  const AdminProductsScreen({super.key});
+  /// T103 — The old flat products are kept for the history of old orders only:
+  /// the catalog tab replaced them, so this screen opens read-only from there.
+  final bool readOnly;
+  const AdminProductsScreen({super.key, this.readOnly = false});
 
   static const _filters = {
     ProductFilter.all: 'الكل',
@@ -27,12 +30,14 @@ class AdminProductsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('المنتجات')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ProductFormSheet.show(context),
-        icon: const Icon(Icons.add),
-        label: const Text('منتج جديد'),
-      ),
+      appBar: AppBar(title: Text(readOnly ? 'المنتجات القديمة (للاطلاع)' : 'المنتجات')),
+      floatingActionButton: readOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => ProductFormSheet.show(context),
+              icon: const Icon(Icons.add),
+              label: const Text('منتج جديد'),
+            ),
       body: BlocBuilder<ProductsCubit, ProductsState>(
         builder: (context, state) {
           final cubit = context.read<ProductsCubit>();
@@ -59,6 +64,13 @@ class AdminProductsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (readOnly)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: Text(
+                      'دي المنتجات القديمة قبل الكتالوج، موجودة عشان الطلبات القديمة بس. الموديلات الجديدة من تبويب الكتالوج.',
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                ),
               Expanded(child: _body(context, state)),
             ],
           );
@@ -82,7 +94,7 @@ class AdminProductsScreen extends StatelessWidget {
           return EmptyView(
             icon: Icons.inventory_2_outlined,
             title: state.products.isEmpty ? 'لا توجد منتجات بعد' : 'لا توجد نتائج',
-            action: state.products.isEmpty
+            action: state.products.isEmpty && !readOnly
                 ? ElevatedButton.icon(
                     onPressed: () => ProductFormSheet.show(context),
                     icon: const Icon(Icons.add),
@@ -95,7 +107,7 @@ class AdminProductsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
           itemCount: list.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (_, i) => _AdminProductTile(product: list[i]),
+          itemBuilder: (_, i) => _AdminProductTile(product: list[i], readOnly: readOnly),
         );
     }
   }
@@ -103,7 +115,8 @@ class AdminProductsScreen extends StatelessWidget {
 
 class _AdminProductTile extends StatelessWidget {
   final ProductEntity product;
-  const _AdminProductTile({required this.product});
+  final bool readOnly;
+  const _AdminProductTile({required this.product, this.readOnly = false});
 
   Future<void> _toggleActive(BuildContext context) async {
     final cubit = context.read<ProductActionsCubit>();
@@ -126,7 +139,7 @@ class _AdminProductTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => ProductFormSheet.show(context, product: product),
+        onTap: readOnly ? null : () => ProductFormSheet.show(context, product: product),
         child: Opacity(
           opacity: product.isActive ? 1 : 0.7,
           child: Padding(
@@ -170,29 +183,30 @@ class _AdminProductTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: 'خيارات',
-                  onSelected: (v) {
-                    if (v == 'edit') ProductFormSheet.show(context, product: product);
-                    if (v == 'toggle') _toggleActive(context);
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('تعديل')),
-                    ),
-                    PopupMenuItem(
-                      value: 'toggle',
-                      child: ListTile(
-                        leading: Icon(
-                          product.isActive ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          color: product.isActive ? AppColors.error : AppColors.success,
-                        ),
-                        title: Text(product.isActive ? 'إخفاء من المتجر' : 'إعادة العرض بالمتجر'),
+                if (!readOnly)
+                  PopupMenuButton<String>(
+                    tooltip: 'خيارات',
+                    onSelected: (v) {
+                      if (v == 'edit') ProductFormSheet.show(context, product: product);
+                      if (v == 'toggle') _toggleActive(context);
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('تعديل')),
                       ),
-                    ),
-                  ],
-                ),
+                      PopupMenuItem(
+                        value: 'toggle',
+                        child: ListTile(
+                          leading: Icon(
+                            product.isActive ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            color: product.isActive ? AppColors.error : AppColors.success,
+                          ),
+                          title: Text(product.isActive ? 'إخفاء من المتجر' : 'إعادة العرض بالمتجر'),
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
