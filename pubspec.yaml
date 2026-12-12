@@ -44,7 +44,6 @@ dependencies:
   printing: ^5.13.3
 
   cupertino_icons: ^1.0.8
-  cloud_functions: ^7.1.0
   firebase_app_check: ^0.5.2
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6

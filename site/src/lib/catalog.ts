@@ -1,111 +1,41 @@
 /**
- * T065 — Catalog data for the public pages (server-only, Admin SDK).
- * Cached with tags so the admin app's changes appear within seconds:
- *   catalog · model:{slug} · offers · delivery  → POST /api/revalidate (triggers).
- * Only published models and active options ever leave the server.
+ * T065 / T139 — Catalog data for the static pages (Spark plan, research R16).
+ * Read at build time from ONE public document, `publicCatalog/current`, which the admin
+ * app rewrites with every model or offer save. The browser refreshes prices live from the
+ * same document (`live-catalog.ts`), so a rebuild is only needed for new pages and text.
+ * Only published models and active options are in that document.
  */
 import 'server-only';
 
-import type { ColorOption, DiscountOffer, Offer, ThicknessOption } from '@lf/shared';
-import { Timestamp } from 'firebase-admin/firestore';
-import { unstable_cache } from 'next/cache';
+import { DEFAULT_DELIVERY_SETTINGS, type Offer } from '@lf/shared';
 
-import { adminDb } from './firebase-admin';
+import { catalogFromDoc, deliveryDaysFrom, type CatalogModel } from './catalog-shape';
+import { readPublicDoc } from './firestore-rest';
 
-const REVALIDATE_SECONDS = 3600;
+export type { CatalogModel, ImageRef } from './catalog-shape';
+export { discountOffersFor } from './catalog-shape';
 
-export interface ImageRef {
-  publicId: string;
-  width: number;
-  height: number;
-  alt?: string;
+/** The whole public catalog, read once per build. */
+let snapshot: Promise<{ models: CatalogModel[]; offers: Offer[] }> | undefined;
+
+function loadCatalog() {
+  snapshot ??= readPublicDoc('publicCatalog/current')
+    .then(catalogFromDoc)
+    .catch((err: unknown) => {
+      // A build must never publish an empty shop by accident.
+      if (process.env.ALLOW_EMPTY_CATALOG === 'true') {
+        console.warn('publicCatalog/current unavailable, building with an empty catalog:', err);
+        return { models: [], offers: [] };
+      }
+      throw err;
+    });
+  return snapshot;
 }
-
-/** A published model as the site shows it: plain JSON, inactive options removed. */
-export interface CatalogModel {
-  id: string;
-  slug: string;
-  name: string;
-  type: string;
-  description: string;
-  baseImage: ImageRef;
-  bodyMask: ImageRef;
-  accessoryMask: ImageRef;
-  gallery: ImageRef[];
-  comboImages: Record<string, ImageRef>;
-  thicknesses: ThicknessOption[];
-  bodyColors: ColorOption[];
-  accessoryColors: ColorOption[];
-  sortOrder: number;
-  /** cheapest thickness + cheapest colors, before offers */
-  fromPriceCents: number;
-}
-
-const img = (v: unknown): ImageRef => {
-  const r = (v ?? {}) as Partial<ImageRef>;
-  return {
-    publicId: String(r.publicId ?? ''),
-    width: Number(r.width ?? 1200),
-    height: Number(r.height ?? 900),
-    ...(r.alt ? { alt: String(r.alt) } : {}),
-  };
-};
-
-const active = <T extends { isActive: boolean }>(list: unknown): T[] =>
-  (Array.isArray(list) ? (list as T[]) : []).filter((o) => o.isActive);
-
-const minOf = (
-  list: Array<{ priceCents?: number; surchargeCents?: number }>,
-  key: 'priceCents' | 'surchargeCents',
-) => (list.length ? Math.min(...list.map((o) => Number(o[key] ?? 0))) : 0);
-
-function toCatalogModel(id: string, d: FirebaseFirestore.DocumentData): CatalogModel | null {
-  const thicknesses = active<ThicknessOption>(d.thicknesses);
-  const bodyColors = active<ColorOption>(d.bodyColors);
-  const accessoryColors = active<ColorOption>(d.accessoryColors);
-  // A model without a single orderable combination is not shown at all.
-  if (!thicknesses.length || !bodyColors.length || !accessoryColors.length) return null;
-  const comboImages: Record<string, ImageRef> = {};
-  for (const [k, v] of Object.entries((d.comboImages ?? {}) as Record<string, unknown>))
-    comboImages[k] = img(v);
-  return {
-    id,
-    slug: String(d.slug),
-    name: String(d.name),
-    type: String(d.type ?? ''),
-    description: String(d.description ?? ''),
-    baseImage: img(d.baseImage),
-    bodyMask: img(d.bodyMask),
-    accessoryMask: img(d.accessoryMask),
-    gallery: (Array.isArray(d.gallery) ? d.gallery : []).map(img),
-    comboImages,
-    thicknesses: thicknesses.sort((a, b) => a.valueMm - b.valueMm),
-    bodyColors,
-    accessoryColors,
-    sortOrder: Number(d.sortOrder ?? 0),
-    fromPriceCents:
-      minOf(thicknesses, 'priceCents') +
-      minOf(bodyColors, 'surchargeCents') +
-      minOf(accessoryColors, 'surchargeCents'),
-  };
-}
-
-const loadPublishedModels = unstable_cache(
-  async (): Promise<CatalogModel[]> => {
-    const snap = await adminDb().collection('models').where('status', '==', 'published').get();
-    return snap.docs
-      .map((doc) => toCatalogModel(doc.id, doc.data()))
-      .filter((m): m is CatalogModel => m !== null)
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'ar'));
-  },
-  ['catalog:published-models'],
-  { tags: ['catalog'], revalidate: REVALIDATE_SECONDS },
-);
 
 export async function getPublishedModels(
   filter: { type?: string; q?: string } = {},
 ): Promise<CatalogModel[]> {
-  const all = await loadPublishedModels();
+  const all = (await loadCatalog()).models;
   const q = filter.q?.trim().toLowerCase();
   return all.filter(
     (m) => (!filter.type || m.type === filter.type) && (!q || m.name.toLowerCase().includes(q)),
@@ -114,65 +44,29 @@ export async function getPublishedModels(
 
 export async function getModelBySlug(slug: string): Promise<CatalogModel | null> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
-  return unstable_cache(
-    async () => {
-      const snap = await adminDb()
-        .collection('models')
-        .where('slug', '==', slug)
-        .where('status', '==', 'published')
-        .limit(1)
-        .get();
-      const doc = snap.docs[0];
-      return doc ? toCatalogModel(doc.id, doc.data()) : null;
-    },
-    ['catalog:model', slug],
-    { tags: ['catalog', `model:${slug}`], revalidate: REVALIDATE_SECONDS },
-  )();
+  return (await loadCatalog()).models.find((m) => m.slug === slug) ?? null;
 }
 
-const toMillis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : Number(v));
+/** Offers not yet ended, with dates as epoch ms (the shape @lf/shared pricing expects). */
+export async function getActiveOffers(): Promise<Offer[]> {
+  const now = Date.now();
+  return (await loadCatalog()).offers.filter((o) => o.endsAt > now);
+}
 
-/** Active offers, with dates as epoch ms (the shape @lf/shared pricing expects). */
-export const getActiveOffers = unstable_cache(
-  async (): Promise<Offer[]> => {
-    const snap = await adminDb().collection('offers').where('isActive', '==', true).get();
-    const now = Date.now();
-    return snap.docs
-      .map((doc) => {
-        const d = doc.data();
-        return {
-          ...d,
-          id: doc.id,
-          startsAt: toMillis(d.startsAt),
-          endsAt: toMillis(d.endsAt),
-        } as Offer;
-      })
-      .filter((o) => o.endsAt > now)
-      .map((o) => JSON.parse(JSON.stringify(o)) as Offer);
-  },
-  ['catalog:active-offers'],
-  // Offers start and end by the clock, so this cache is short.
-  { tags: ['offers'], revalidate: 300 },
-);
-
-/** The time a page is rendered at (offers are shown as of this moment; pages refresh every 5 min). */
+/** The time a page is built at; the browser moves offers in and out on time after that. */
 export const renderTime = (): number => Date.now();
 
-/** Offers that have already started (the cache also holds ones starting soon). */
+/** Offers that have already started. */
 export async function getLiveOffers(): Promise<Offer[]> {
   const now = Date.now();
   return (await getActiveOffers()).filter((o) => o.startsAt <= now && now < o.endsAt);
 }
 
-export const discountOffersFor = (offers: Offer[], modelId: string): DiscountOffer[] =>
-  offers.filter((o): o is DiscountOffer => o.kind === 'discount' && o.modelIds.includes(modelId));
 
-/** The public delivery estimate (publicConfig/delivery), in days. */
-export const getDeliveryEstimateDays = unstable_cache(
-  async (): Promise<number> => {
-    const snap = await adminDb().doc('publicConfig/delivery').get();
-    return Number(snap.data()?.estimatedDays ?? 3);
-  },
-  ['catalog:delivery'],
-  { tags: ['delivery'], revalidate: 600 },
-);
+export async function getDeliveryEstimateDays(): Promise<number> {
+  try {
+    return deliveryDaysFrom(await readPublicDoc('publicConfig/delivery'));
+  } catch {
+    return DEFAULT_DELIVERY_SETTINGS.baseDays;
+  }
+}

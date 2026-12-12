@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/services/functions_client.dart';
+import '../../../../core/services/operations_client.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../entities/order_entity.dart';
 import '../repositories/order_repository.dart';
@@ -120,7 +120,7 @@ class DeleteOrderUseCase extends UseCase<Unit, String> {
 // app never writes these changes to Firestore directly.
 
 class ApproveOrderUseCase extends UseCase<Unit, String> {
-  final FunctionsClient _fn;
+  final OperationsClient _fn;
   ApproveOrderUseCase(this._fn);
 
   @override
@@ -137,7 +137,7 @@ class RejectOrderParams extends Equatable {
 }
 
 class RejectOrderUseCase extends UseCase<Unit, RejectOrderParams> {
-  final FunctionsClient _fn;
+  final OperationsClient _fn;
   RejectOrderUseCase(this._fn);
 
   static const int minReason = 3;
@@ -158,7 +158,7 @@ class RejectOrderUseCase extends UseCase<Unit, RejectOrderParams> {
 /// Cancels on the server (callable `cancelOrder`): reverses the charge if there was
 /// one and frees the factory slot. Returns the reversed amount in cents (0 if none).
 class CancelOrderUseCase extends UseCase<int, RejectOrderParams> {
-  final FunctionsClient _fn;
+  final OperationsClient _fn;
   CancelOrderUseCase(this._fn);
 
   @override
@@ -177,7 +177,7 @@ class CancelOrderUseCase extends UseCase<int, RejectOrderParams> {
 
 /// ready → delivered (callable `markDelivered`).
 class MarkDeliveredUseCase extends UseCase<Unit, String> {
-  final FunctionsClient _fn;
+  final OperationsClient _fn;
   MarkDeliveredUseCase(this._fn);
 
   @override

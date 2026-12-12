@@ -4,7 +4,7 @@ import { formatEGP } from '@lf/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import type { CatalogModel } from '@/lib/catalog';
+import type { CatalogModel } from '@/lib/catalog-shape';
 import type { ModelDeal } from '@/lib/offers-logic';
 
 import { ModelPreview } from './ModelPreview';

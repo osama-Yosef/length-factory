@@ -1,82 +1,89 @@
 'use client';
 
 /**
- * T074 — Order confirmation.
- *  - One idempotency key per attempt: a retry after a network error reuses it, so a double
- *    click or a flaky connection can never create two orders (FR-017).
- *  - The page sends the total it showed; if the server's price differs (PRICE_CHANGED) the
- *    customer sees the new total and confirms again.
- *  - Success: order number + ready date; new customers see "بانتظار موافقة المصنع".
+ * T074 / T141 — Order confirmation (Spark plan).
+ *  - One batch from the browser (`lib/place-order.ts`): the order, the customer's pending
+ *    count and the emptied cart are written together or not at all.
+ *  - The order id is the idempotency key, kept across retries after a network error, so a
+ *    double click or a flaky connection can never create two orders (FR-017).
+ *  - The total is an ESTIMATE: the factory confirms the final price when it approves the
+ *    order (automatically for verified customers while the admin app is open).
  */
 import { formatEGP } from '@lf/shared';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { useReducedMotionSafe } from '@/components/motion';
 import { Button } from '@/components/ui/button';
-import { callFn, toAppError } from '@/lib/firebase';
-
-import { formatReadyDate } from './use-priced-cart';
+import { AppError, firebase, toAppError } from '@/lib/firebase';
+import { blockedReason, orderDocFrom, type OrderDraft } from '@/lib/place-order';
 
 export interface PlaceOrderResult {
   orderId: string;
-  orderNumber: string;
-  status: 'in_production' | 'awaiting_approval';
-  totalCents: number;
+  estimatedTotalCents: number;
   estimatedDays: number;
-  estimatedReadyDate: string;
 }
 
-type State =
-  | { kind: 'idle' }
-  | { kind: 'pending' }
-  | { kind: 'price-changed'; totalCents: number }
-  | { kind: 'error'; message: string };
+type State = { kind: 'idle' } | { kind: 'pending' } | { kind: 'error'; message: string };
+
+async function submitOrder(key: string, draft: OrderDraft): Promise<void> {
+  const { db } = firebase();
+  const orderRef = doc(db, 'orders', key);
+  // A retry of an attempt that did reach the server: the order is already there.
+  const existing = await getDoc(orderRef).catch(() => null);
+  if (existing?.exists()) return;
+
+  const userRef = doc(db, 'users', draft.uid);
+  const profile = (await getDoc(userRef)).data() ?? {};
+  const blocked = blockedReason(profile);
+  if (blocked) throw new AppError('FORBIDDEN', blocked);
+
+  const batch = writeBatch(db);
+  batch.set(orderRef, { ...orderDocFrom(draft), createdAt: serverTimestamp() });
+  batch.update(userRef, {
+    pendingOrders: Number(profile.pendingOrders ?? 0) + 1,
+    lastOrderId: key,
+  });
+  batch.delete(doc(db, 'carts', draft.uid));
+  await batch.commit();
+}
 
 export function ConfirmOrder({
-  totalCents,
+  draft,
   disabled,
-  onPriceChanged,
   onPlaced,
 }: {
-  totalCents: number;
+  /** everything but the note, which is typed here */
+  draft: Omit<OrderDraft, 'customerNote'>;
   disabled: boolean;
-  /** the page shows <OrderPlaced> (the server empties the cart right after) */
   onPlaced: (result: PlaceOrderResult) => void;
-  /** refresh the cart prices after the server reported new ones */
-  onPriceChanged: () => void;
 }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [note, setNote] = useState('');
   const keyRef = useRef<string | null>(null);
-  const expectedRef = useRef<number>(totalCents);
 
-  async function confirm(expected: number) {
+  async function confirm() {
     if (state.kind === 'pending') return;
-    keyRef.current ??= crypto.randomUUID();
-    expectedRef.current = expected;
+    // Firestore ids: 20 url-safe characters, from a strong random source.
+    keyRef.current ??= crypto.randomUUID().replaceAll('-', '').slice(0, 20);
+    const key = keyRef.current;
     setState({ kind: 'pending' });
     try {
-      const result = await callFn<object, PlaceOrderResult>('placeOrder', {
-        idempotencyKey: keyRef.current,
-        expectedTotalCents: expected,
-        ...(note.trim() ? { customerNote: note.trim() } : {}),
-      });
+      await submitOrder(key, { ...draft, customerNote: note });
       keyRef.current = null;
       setState({ kind: 'idle' });
-      onPlaced(result);
+      onPlaced({
+        orderId: key,
+        estimatedTotalCents: draft.estimatedTotalCents,
+        estimatedDays: draft.estimatedDays,
+      });
     } catch (err) {
-      const e = toAppError(err);
-      if (e.reason === 'PRICE_CHANGED') {
-        keyRef.current = null; // a new confirmation is a new attempt
-        setState({ kind: 'price-changed', totalCents: Number(e.details.totalCents) });
-        onPriceChanged();
-      } else {
-        // NETWORK / INTERNAL: keep the key, so "حاول تاني" cannot create a second order.
-        if (e.reason !== 'NETWORK' && e.reason !== 'INTERNAL') keyRef.current = null;
-        setState({ kind: 'error', message: e.message });
-      }
+      const e = err instanceof AppError ? err : toAppError(err);
+      // NETWORK / INTERNAL: keep the key, so "حاول تاني" cannot create a second order.
+      if (e.reason !== 'NETWORK' && e.reason !== 'INTERNAL') keyRef.current = null;
+      setState({ kind: 'error', message: e.message });
     }
   }
 
@@ -98,19 +105,6 @@ export function ConfirmOrder({
       </div>
 
       <AnimatePresence>
-        {state.kind === 'price-changed' ? (
-          <motion.div
-            role="alert"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="rounded-sm border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
-          >
-            الأسعار اتغيّرت من وقت ما ضفت الأصناف. الإجمالي الجديد{' '}
-            <strong className="tabular">{formatEGP(state.totalCents)}</strong>. راجع السلة وأكّد
-            تاني.
-          </motion.div>
-        ) : null}
         {state.kind === 'error' ? (
           <motion.p
             role="alert"
@@ -123,17 +117,17 @@ export function ConfirmOrder({
         ) : null}
       </AnimatePresence>
 
+      <p className="text-xs text-ink-muted">
+        الإجمالي ده تقديري بأسعار النهارده. المصنع بيأكد السعر النهائي لما يوافق على الطلب، وبتلاقيه
+        في صفحة الطلب.
+      </p>
       <Button
         size="lg"
         loading={state.kind === 'pending'}
         disabled={disabled}
-        onClick={() => confirm(state.kind === 'price-changed' ? state.totalCents : totalCents)}
+        onClick={confirm}
       >
-        {state.kind === 'price-changed'
-          ? `أكّد بالسعر الجديد ${formatEGP(state.totalCents)}`
-          : state.kind === 'error'
-            ? 'حاول تاني'
-            : 'أكّد الطلب'}
+        {state.kind === 'error' ? 'حاول تاني' : 'ابعت الطلب'}
       </Button>
     </div>
   );
@@ -141,7 +135,6 @@ export function ConfirmOrder({
 
 export function OrderPlaced({ result }: { result: PlaceOrderResult }) {
   const { reduce } = useReducedMotionSafe();
-  const waiting = result.status === 'awaiting_approval';
   return (
     <motion.div
       role="status"
@@ -174,27 +167,19 @@ export function OrderPlaced({ result }: { result: PlaceOrderResult }) {
           transition={{ duration: 0.35, delay: 0.4 }}
         />
       </motion.svg>
-      <h2 className="font-display text-2xl font-bold">
-        {waiting ? 'طلبك وصل، وبانتظار موافقة المصنع' : 'طلبك اتأكد ودخل التصنيع'}
-      </h2>
+      <h2 className="font-display text-2xl font-bold">طلبك وصل للمصنع</h2>
       <p className="text-ink-muted">
-        رقم الطلب <strong className="tabular text-ink">{result.orderNumber}</strong> · الإجمالي{' '}
-        <strong className="tabular text-ink">{formatEGP(result.totalCents)}</strong>
+        الإجمالي التقديري{' '}
+        <strong className="tabular text-ink">{formatEGP(result.estimatedTotalCents)}</strong> · التصنيع
+        خلال حوالي <strong className="tabular text-ink">{result.estimatedDays}</strong> أيام شغل
       </p>
-      {waiting ? (
-        <p className="max-w-md text-sm text-ink-muted">
-          ده أول طلب ليك، فالمصنع هيراجعه ويأكده الأول. هتلاقي حالته في صفحة طلباتي.
-        </p>
-      ) : (
-        <p className="text-sm text-ink-muted">
-          الاستلام المتوقع:{' '}
-          <strong className="text-ink">{formatReadyDate(result.estimatedReadyDate)}</strong> (خلال{' '}
-          {result.estimatedDays} أيام شغل)
-        </p>
-      )}
+      <p className="max-w-md text-sm text-ink-muted">
+        المصنع هيراجع الطلب ويأكد السعر النهائي، وبعدها بيتحط له رقم ويدخل التصنيع. هتلاقي حالته
+        في صفحة طلباتي.
+      </p>
       <div className="flex flex-wrap justify-center gap-3">
         <Link
-          href={`/orders/${result.orderId}`}
+          href={`/orders/view?id=${encodeURIComponent(result.orderId)}`}
           className="metal-blue inline-flex h-11 items-center rounded-sm px-5 font-medium text-white"
         >
           تابع الطلب

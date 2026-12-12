@@ -1,8 +1,8 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npx next start -p 3100",
-      "startServerReadyPattern": "Ready",
+      "startServerCommand": "npx --yes serve out -l 3100",
+      "startServerReadyPattern": "Accepting connections",
       "url": [
         "http://localhost:3100/",
         "http://localhost:3100/models",

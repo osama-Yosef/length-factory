@@ -1,7 +1,6 @@
 'use client';
 
 import { isWeakPassword, PhoneSchema, RegisterInputSchema, text } from '@lf/shared';
-import { signInWithEmailAndPassword } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -12,7 +11,8 @@ import { PasswordMeter } from '@/components/auth/password-meter';
 import { useReducedMotionSafe } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { callFn, firebase, toAppError } from '@/lib/firebase';
+import { toAppError } from '@/lib/firebase';
+import { registerCustomer } from '@/lib/register';
 import { safeNextPath } from '@/lib/safe-next';
 
 type Step = 1 | 2;
@@ -91,8 +91,8 @@ export function RegisterForm() {
 
     setPending(true);
     try {
-      await callFn('registerCustomer', parsed.data);
-      await signInWithEmailAndPassword(firebase().auth, parsed.data.email, parsed.data.password);
+      // Creates the account and signs in (Firebase signs the new user in).
+      await registerCustomer(parsed.data);
       router.replace(next);
     } catch (err) {
       const appErr = toAppError(err);

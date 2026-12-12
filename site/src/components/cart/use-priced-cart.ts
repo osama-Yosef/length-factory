@@ -3,7 +3,8 @@
 /**
  * Prices the cart in the browser with today's catalog (same @lf/shared code as the server)
  * and flags lines that changed since they were added: hidden model, inactive option,
- * expired bundle (T073). The server prices everything again on confirm (placeOrder).
+ * expired bundle (T073). The admin app prices the order again from the catalog when it
+ * approves it (Spark plan), so the total shown here is an estimate.
  */
 import {
   computeCartTotals,
@@ -17,10 +18,9 @@ import {
   type PricedLine,
   type PricedModel,
 } from '@lf/shared';
-import { collection, doc, getDoc, getDocs, query, Timestamp, where } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 
-import { firebase } from '@/lib/firebase';
+import { fetchLiveCatalog } from '@/lib/live-catalog';
 import { expiredDiscountNotices, nextOfferChange } from '@/lib/offers-logic';
 
 export interface CartModelInfo extends PricedModel {
@@ -52,43 +52,28 @@ const PROBLEMS: Record<string, string> = {
   INVALID_INPUT: 'الصنف ده ناقص بيانات. امسحه واختاره تاني.',
 };
 
-const toMillis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : Number(v));
-
-async function loadCatalog(modelIds: string[]): Promise<Catalog> {
-  const { db } = firebase();
-  const [modelSnaps, offerSnap, delivery] = await Promise.all([
-    // A hidden or deleted model is unreadable by rules: treated as "not available".
-    Promise.all(modelIds.map((id) => getDoc(doc(db, 'models', id)).catch(() => null))),
-    getDocs(query(collection(db, 'offers'), where('isActive', '==', true))),
-    getDoc(doc(db, 'publicConfig', 'delivery')).catch(() => null),
-  ]);
-
+async function loadCatalog(force: boolean): Promise<Catalog> {
+  // One read of the public catalog (Spark plan): a hidden or deleted model is simply
+  // not in it, and is treated as "not available".
+  const live = await fetchLiveCatalog(force);
   const models: Record<string, CartModelInfo> = {};
-  for (const snap of modelSnaps) {
-    const d = snap?.data();
-    if (!snap || !d || d.status !== 'published') continue;
-    models[snap.id] = {
-      id: snap.id,
+  for (const d of live.rawModels) {
+    if (d.status !== 'published') continue;
+    const id = String(d.id);
+    models[id] = {
+      id,
       slug: String(d.slug),
       name: String(d.name),
-      thicknesses: d.thicknesses ?? [],
-      bodyColors: d.bodyColors ?? [],
-      accessoryColors: d.accessoryColors ?? [],
-      baseImage: d.baseImage,
-      bodyMask: d.bodyMask,
-      accessoryMask: d.accessoryMask,
-      comboImages: d.comboImages ?? {},
+      thicknesses: (d.thicknesses ?? []) as CartModelInfo['thicknesses'],
+      bodyColors: (d.bodyColors ?? []) as CartModelInfo['bodyColors'],
+      accessoryColors: (d.accessoryColors ?? []) as CartModelInfo['accessoryColors'],
+      baseImage: d.baseImage as CartModelInfo['baseImage'],
+      bodyMask: d.bodyMask as CartModelInfo['bodyMask'],
+      accessoryMask: d.accessoryMask as CartModelInfo['accessoryMask'],
+      comboImages: (d.comboImages ?? {}) as CartModelInfo['comboImages'],
     };
   }
-  const offers = offerSnap.docs.map((o) => {
-    const d = o.data();
-    return { ...d, id: o.id, startsAt: toMillis(d.startsAt), endsAt: toMillis(d.endsAt) } as Offer;
-  });
-  return {
-    models,
-    offers,
-    estimatedDays: Number(delivery?.data()?.estimatedDays ?? DEFAULT_DELIVERY_SETTINGS.baseDays),
-  };
+  return { models, offers: live.offers, estimatedDays: live.estimatedDays };
 }
 
 export function usePricedCart(lines: CartLine[]) {
@@ -109,7 +94,7 @@ export function usePricedCart(lines: CartLine[]) {
 
   useEffect(() => {
     let cancelled = false;
-    loadCatalog(key ? key.split(',') : [])
+    loadCatalog(reloadTick > 0)
       .then((c) => {
         if (cancelled) return;
         setCatalog(c);

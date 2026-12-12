@@ -109,7 +109,7 @@ export function CartView() {
               </div>
             ) : null}
             <div className="mt-2 flex items-end justify-between border-t border-hairline pt-3">
-              <dt className="text-ink-muted">الإجمالي</dt>
+              <dt className="text-ink-muted">الإجمالي التقديري</dt>
               <dd className="font-display text-3xl font-extrabold">
                 <CountUp value={totals.totalCents} format={(n) => formatEGP(Math.round(n))} />
               </dd>
@@ -124,7 +124,7 @@ export function CartView() {
               مدة التصنيع المتوقعة <strong className="tabular">{estimatedDays}</strong> أيام شغل،
               والاستلام تقريباً يوم <strong>{readyDate ? formatReadyDate(readyDate) : ''}</strong>.
               <span className="block text-xs text-ink-faint">
-                الميعاد النهائي بيتحدد لما تأكد الطلب.
+                الميعاد والسعر النهائي بيتحددوا لما المصنع يوافق على الطلب.
               </span>
             </p>
           </div>
@@ -139,9 +139,15 @@ export function CartView() {
           ) : null}
 
           <ConfirmOrder
-            totalCents={totals.totalCents}
-            disabled={hasProblems === true}
-            onPriceChanged={priced.reload}
+            draft={{
+              uid: session.user.uid,
+              name: session.profile?.name ?? '',
+              phone: session.profile?.phone ?? '',
+              lines: rows.flatMap((r) => (r.priced ? [{ line: r.line, priced: r.priced }] : [])),
+              estimatedTotalCents: totals.totalCents,
+              estimatedDays: estimatedDays ?? 3,
+            }}
+            disabled={hasProblems === true || !session.profile}
             onPlaced={setPlaced}
           />
         </section>

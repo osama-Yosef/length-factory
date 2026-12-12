@@ -171,3 +171,26 @@
   والسكريبت بيعمل `productionOrders` للطلبات النشطة.
 - **Payments**: `payments` تتنقل لـ `ledger` كحركات `payment`، وطلبات العميل القديمة تتسجل `order_charge`. والسكريبت بيتأكد إن مجموع الحركات = `users.balance` الحالي، ولو فيه فرق يسجّل تقرير ومابيصلحش لوحده.
 - **Customers**: كل العملاء الحاليين يتعلّموا `verified=true`، لأنهم عملاء معروفين.
+
+## R15. التشغيل من غير سيرفر (Spark) — 2026-12-12
+
+- **Decision**: نشيل الـ Cloud Functions. العميل والعامل بيكتبوا مباشرة، والـ Firestore rules بتتحقق، والمدير هو اللي بيكتب الفلوس. الكتابات المترابطة بتتعمل في batched write واحدة، والـ rules بتستخدم `getAfter()` و `existsAfter()` عشان تتأكد إن الطلب والحركة والرصيد والحدث اتكتبوا مع بعض.
+- **Rationale**: Spark مابيسمحش بالـ Functions. الـ rules بتتنفذ على سيرفر Google، فالعميل مايقدرش يتخطاها، ومجانية.
+- **Alternatives considered**:
+  - Cloudflare Workers بـ Firestore REST مكان الـ Functions: محتاج service account على Cloudflare، وشغل أكتر بكتير.
+  - Supabase: إعادة بناء كاملة للداتا والتطبيق.
+
+## R16. استضافة الموقع الثابت
+
+- **Decision**: **Cloudflare Pages**، و Next.js `output: 'export'`. صفحة الموديل `/models/[slug]` بتتبني لكل موديل موجود وقت البناء، والموديل الجديد بيفتح من صفحة واحدة بتقرا الـ slug من الرابط (`_redirects`). الـ headers من `public/_headers`، والـ CSP بـ hashes بتتحسب بعد البناء (`scripts/csp-hashes.mjs`).
+- **Rationale**: باندويدث مفتوحة ودومين ببلاش، ونفس الحساب هيشغّل الـ Worker.
+- **Alternatives considered**: Firebase Hosting على Spark، وحده حوالي 360MB في اليوم.
+
+## R17. توقيع رفع الصور
+
+- **Decision**: Cloudflare Worker بياخد Firebase ID token. بيتحقق من التوقيع بمفاتيح Google العامة (`jose`)، وبعدين بيقرا `users/{uid}` من Firestore REST بنفس التوكن، ولازم الدور يكون `admin`. بعد كده بيوقّع لفولدر واحد و `public_id` عشوائي. سر Cloudinary بيتخزن بـ `wrangler secret`.
+- **Alternatives considered**: الرفع اليدوي من موقع Cloudinary.
+
+## R18. حساب السعر في تطبيق المدير
+
+- **Decision**: نفس قواعد `packages/shared/src/pricing.ts` بالظبط في Dart، وملف حالات مشترك `fixtures/pricing-cases.json` بيشتغل عليه Vitest و `flutter test`. الموقع بيعرض السعر بنسخة TypeScript، والمدير بيحسب النهائي بنسخة Dart، والاختبار المشترك بيضمن إنهم يطلعوا نفس الرقم.

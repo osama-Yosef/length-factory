@@ -219,7 +219,7 @@ function EntryRow({ entry: e }: { entry: LedgerEntry }) {
           {LEDGER_LABEL[e.type]}
           {e.orderId ? (
             <Link
-              href={`/orders/${e.orderId}`}
+              href={`/orders/view?id=${encodeURIComponent(e.orderId)}`}
               className="ms-2 text-sm text-brand-blue-light hover:underline"
             >
               عرض الطلب

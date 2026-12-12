@@ -414,7 +414,7 @@ class _StatusPieChart extends StatelessWidget {
   }
 }
 
-/// T115 — The factory queue is past capacity (stats/production.overCapacity):
+/// T115 — The factory queue is past capacity (publicConfig/delivery.openOrders over the limit):
 /// new website orders show the longest delivery estimate.
 class _OverCapacityBanner extends StatelessWidget {
   final int openOrders;

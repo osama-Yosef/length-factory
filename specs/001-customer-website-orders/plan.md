@@ -161,3 +161,29 @@ length-factory/
 | لغة تانية (TypeScript) جنب Dart | الموقع والـ Functions | Flutter Web ضعيف في الأداء والـ SEO للموقع، و Functions بـ Dart مش مدعومة رسمياً |
 | منطق السعر متكرر في TypeScript و Dart | التطبيق بيعرض الأسعار للمدير | الـ fixtures المشتركة (`pricing-cases.json`) بتضمن إن النسختين بيطلعوا نفس النتيجة، والسيرفر هو المرجع الوحيد للسعر النهائي |
 | مجموعة `productionOrders` مكررة من `orders` | Firestore مابيقدرش يخفي حقول جوه المستند (FR-037) | قراءة `orders` مع إخفاء الأسعار في الواجهة بس بيسرّب الأسعار في الـ network |
+
+## تحديث 2026-12-12: الخطة المجانية (Spark)
+
+صاحب المشروع طلب التشغيل ببلاش (التعديلات في [spec.md](./spec.md#تعديل-2026-12-12-التشغيل-على-الخطة-المجانية-spark)). المعمارية بقت كده:
+
+| الجزء | قبل (Blaze) | بعد (Spark، كله مجاني) |
+|:--|:--|:--|
+| الموقع | Next.js على App Hosting، و ISR، و nonce CSP | Next.js `output: 'export'` على **Cloudflare Pages**، والكتالوج من `publicCatalog/current`، و CSP بـ hashes لكل صفحة (`_headers` و meta) |
+| العمليات الحساسة | 15 callable و 5 triggers و 2 scheduled | **مفيش**. الكتابات بقت مباشرة من الأجهزة، و **Firestore rules** بتتحقق من كل كتابة (الشكل، والصلاحية، وترتيب الحالات، وحساب الرصيد بـ `getAfter`) |
+| حساب السعر | `packages/shared` على السيرفر | `lib/features/catalog/domain/pricing.dart` في تطبيق المدير، ونفس حالات الاختبار المشتركة مع `packages/shared` (`fixtures/pricing-cases.json`) |
+| العملاء الموثّقين | `placeOrder` بيحوّل الطلب للمصنع | `AutoApprover` في تطبيق المدير بيوافق وهو مفتوح |
+| الجلسات | Admin SDK بيلغي التوكنات | الـ rules بتقارن `request.auth.token.auth_time` بـ 30 يوم وبـ `sessions/{uid}.signedOutAt` |
+| رفع الصور | `getUploadSignature` | **Cloudflare Worker** (`workers/upload-signature`)، بيتحقق من Firebase ID token ومن دور المدير قبل ما يوقّع |
+| App Check | reCAPTCHA Enterprise | **reCAPTCHA v3** للويب و Play Integrity لأندرويد، والإجبار على Firestore |
+| السكريبتات | جوه `functions/` | الترحيل والـ seed بيشتغلوا من جهاز المالك بـ Admin SDK (مسموح على Spark) |
+
+**المحذوف**: `functions/src/callables` و `triggers` و `scheduled`، و `site/apphosting.yaml`، و `/api/revalidate`، و `src/proxy.ts`. الترحيل (`migrate-v2`) والـ seed بيفضلوا.
+
+**البوابات بعد التعديل**:
+
+| # | البوابة | الحالة |
+|:-:|:--|:--|
+| G2 | أي عملية فلوس في عملية واحدة | ✅ batched write واحدة، والـ rules بترفض أي رصيد مش مطابق للحركة اللي في نفس الـ batch |
+| G4 | الصلاحيات في قاعدة البيانات | ✅ بقت **كلها** في الـ rules، وكل صف ليه test |
+| G7 | مفيش أسرار في كود الأجهزة | ✅ سر Cloudinary في الـ Worker بس |
+| جديد G8 | محدش غير المدير يكتب سعر أو رصيد أو دفعة | ✅ rules tests لكل دور |

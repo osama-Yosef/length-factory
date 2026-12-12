@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/di/injection.dart';
-import 'core/services/functions_client.dart';
 import 'firebase_options.dart';
 
 /// `flutter run --dart-define=USE_EMULATORS=true` talks to the local Firebase emulators.
@@ -45,9 +43,10 @@ Future<void> bootstrap() async {
   await initDependencies();
 }
 
-/// T052 — App Check: Cloud Functions reject calls without a valid token.
+/// T052 / T142 — App Check: Firestore rejects requests without a valid token (enforced
+/// in the Firebase console; free on the Spark plan).
 ///  - Android: Play Integrity (debug provider in debug builds / on the emulators).
-///  - Web: reCAPTCHA Enterprise.
+///  - Web: reCAPTCHA v3 (free; Enterprise needs billing).
 ///  - Windows: debug provider. Each office/factory PC has its own token, registered in
 ///    the Firebase console and stored in the PC's `APP_CHECK_DEBUG_TOKEN` environment
 ///    variable — never inside the app (docs/security-setup.md).
@@ -66,7 +65,7 @@ Future<void> activateAppCheck() async {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
       providerApple: kDebugMode ? const AppleDebugProvider() : const AppleDeviceCheckProvider(),
-      providerWeb: kIsWeb ? ReCaptchaEnterpriseProvider(recaptchaSiteKey) : null,
+      providerWeb: kIsWeb ? ReCaptchaV3Provider(recaptchaSiteKey) : null,
       providerWindows: const WindowsDebugProvider(),
     );
   } catch (e) {
@@ -75,11 +74,10 @@ Future<void> activateAppCheck() async {
   }
 }
 
-/// Points Auth, Firestore and Functions at the local emulators.
+/// Points Auth and Firestore at the local emulators.
 /// The Android emulator reaches the host machine through 10.0.2.2.
 Future<void> connectEmulators() async {
   final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : '127.0.0.1';
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
-  FirebaseFunctions.instanceFor(region: FunctionsClient.region).useFunctionsEmulator(host, 5001);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCsp, createNonce, isPrivatePath } from './csp';
+import { buildCsp, isPrivatePath } from './csp';
 
 const prod = {
   isDev: false,
@@ -34,18 +34,18 @@ describe('isPrivatePath', () => {
 });
 
 describe('buildCsp', () => {
-  it('private pages: nonce + strict-dynamic, no unsafe-inline scripts', () => {
-    const csp = buildCsp({ ...prod, nonce: 'abc123' });
+  it('per-page policy: exactly the hashed inline scripts, no unsafe-inline', () => {
+    const csp = buildCsp({ ...prod, hashes: ['sha256-abc='], meta: true });
     const script = directive(csp, 'script-src');
-    expect(script).toContain("'nonce-abc123'");
-    expect(script).toContain("'strict-dynamic'");
+    expect(script).toContain("'sha256-abc='");
     expect(script).not.toContain("'unsafe-inline'");
     expect(script).not.toContain("'unsafe-eval'");
+    // ignored inside <meta>; the _headers baseline sends it
+    expect(directive(csp, 'frame-ancestors')).toBe('');
   });
 
-  it('public pages: no nonce, but framing, plugins and foreign forms are blocked', () => {
+  it('baseline header: framing, plugins and foreign forms are blocked', () => {
     const csp = buildCsp(prod);
-    expect(directive(csp, 'script-src')).not.toContain('nonce-');
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
     expect(directive(csp, 'object-src')).toBe("object-src 'none'");
     expect(directive(csp, 'form-action')).toBe("form-action 'self'");
@@ -54,7 +54,8 @@ describe('buildCsp', () => {
 
   it('allows only the expected backends', () => {
     const connect = directive(buildCsp(prod), 'connect-src');
-    expect(connect).toContain('https://europe-west1-length-factory.cloudfunctions.net');
+    expect(connect).not.toContain('cloudfunctions.net');
+    expect(connect).toContain('https://api.pwnedpasswords.com');
     expect(connect).toContain('https://firestore.googleapis.com');
     expect(connect).not.toContain('http://');
     expect(connect).not.toContain('*.googleapis.com');
@@ -66,14 +67,5 @@ describe('buildCsp', () => {
     expect(local).not.toContain('upgrade-insecure-requests');
     expect(directive(local, 'connect-src')).toContain('http://127.0.0.1:*');
     expect(directive(local, 'script-src')).toContain("'unsafe-eval'");
-  });
-});
-
-describe('createNonce', () => {
-  it('is random and at least 128 bits', () => {
-    const a = createNonce();
-    const b = createNonce();
-    expect(a).not.toBe(b);
-    expect(atob(a)).toHaveLength(16);
   });
 });

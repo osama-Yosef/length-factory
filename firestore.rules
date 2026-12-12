@@ -1,15 +1,18 @@
 rules_version = '2';
 
 // =============================================================================
-// Length Factory — Firestore Security Rules (v2)
-// Reference: specs/001-customer-website-orders/contracts/firestore-access.md
-// Tests:     functions/test/rules/access.test.ts  (one test per matrix row)
+// Length Factory — Firestore Security Rules (v3, Spark plan: no Cloud Functions)
+// Reference: specs/001-customer-website-orders/contracts/client-writes.md
+// Tests:     functions/test/rules/*.test.ts
 //
 // Principles
-//  - Money and orders are written ONLY by Cloud Functions (Admin SDK bypasses
-//    these rules): orders, productionOrders, ledger, balances, stats, events.
-//  - Workers never read `orders` (prices). They read `productionOrders`, a
-//    price-free copy maintained by Cloud Functions.
+//  - Customers and workers write requests and production steps only. Every price,
+//    balance and payment is written by an ADMIN, and only together with its ledger
+//    entry in the same batch: the rules cross-check the documents with getAfter().
+//  - Workers never read `orders` (prices). They read `productionOrders`, a price-free
+//    copy, and update the order's step fields without reading it.
+//  - Sessions: a token is refused once the user signed out everywhere after it was
+//    issued, and a customer token is refused 30 days after sign-in (auth_time).
 //  - Suspended accounts (isActive == false) lose every privilege.
 //  - Everything not explicitly allowed is denied.
 // =============================================================================
@@ -17,66 +20,191 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── Helpers ─────────────────────────────────────────────────────────────
-    function signedIn() {
-      return request.auth != null;
-    }
+    // ── Paths ───────────────────────────────────────────────────────────────
+    function userPath(uid)    { return /databases/$(database)/documents/users/$(uid); }
+    function orderPath(id)    { return /databases/$(database)/documents/orders/$(id); }
+    function prodPath(id)     { return /databases/$(database)/documents/productionOrders/$(id); }
+    function ledgerPath(id)   { return /databases/$(database)/documents/ledger/$(id); }
+    function eventPath(id)    { return /databases/$(database)/documents/securityEvents/$(id); }
 
-    function me() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
+    // ── Who is calling ──────────────────────────────────────────────────────
+    function signedIn() { return request.auth != null; }
+    function me()       { return get(userPath(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(userPath(request.auth.uid)); }
 
-    function hasProfile() {
-      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    // auth_time is in seconds; signedOutAt is a timestamp.
+    function authMillis() { return request.auth.token.get('auth_time', 0) * 1000; }
+    function notSignedOut(u) {
+      return !('signedOutAt' in u) || authMillis() > u.signedOutAt.toMillis();
     }
-
-    function activeRole(role) {
-      return hasProfile() && me().role == role && me().isActive == true;
+    // 30 days from sign-in for customers (FR-003, Spark amendment).
+    function sessionOk(u) {
+      return notSignedOut(u)
+        && (u.role != 'customer' || request.time.toMillis() - authMillis() < 2592000000);
     }
+    function active(u) { return u.isActive == true && sessionOk(u); }
 
+    function activeRole(role) { return hasProfile() && me().role == role && active(me()); }
     function isAdmin()    { return activeRole('admin'); }
     function isWorker()   { return activeRole('worker'); }
     function isCustomer() { return activeRole('customer'); }
+    function isSelf(uid)  { return signedIn() && request.auth.uid == uid; }
 
-    function isSelf(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
+    // The caller as written into actor / by fields.
+    function byMe(v) { return v.uid == request.auth.uid; }
 
-    function changedOnly(keys) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
-    }
+    // ── Diffs ───────────────────────────────────────────────────────────────
+    function affected()        { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function changedOnly(keys) { return affected().hasOnly(keys); }
+    function changed(keys)     { return affected().hasAny(keys); }
 
     function validName(v)  { return v is string && v.size() >= 2 && v.size() <= 60; }
     function validPhone(v) { return v is string && v.matches('^01[0125][0-9]{8}$'); }
+    function validReason(v){ return v is string && v.size() >= 3 && v.size() <= 300; }
+
+    // ── Money: the account moves only with a new ledger entry in the same batch ─
+    function ledgerConsistent(uid) {
+      let id = request.resource.data.lastLedgerId;
+      let e = getAfter(ledgerPath(id)).data;
+      let before = resource.data;
+      let after = request.resource.data;
+      let charge = e.type == 'order_reversal' || e.amountCents > 0;
+      return id != before.get('lastLedgerId', '')
+        && !exists(ledgerPath(id))
+        && e.customerId == uid
+        && after.balanceCents == before.balanceCents + e.amountCents
+        && (
+          (charge
+            && after.totalChargedCents == before.totalChargedCents + e.amountCents
+            && after.totalPaidCents == before.totalPaidCents)
+          || (!charge
+            && after.totalPaidCents == before.totalPaidCents - e.amountCents
+            && after.totalChargedCents == before.totalChargedCents)
+        );
+    }
+
+    // A customer's isActive / verified change carries a new security event.
+    function eventLinked() {
+      let id = request.resource.data.get('lastEventId', '');
+      return id != resource.data.get('lastEventId', '')
+        && existsAfter(eventPath(id))
+        && !exists(eventPath(id));
+    }
+
+    // ── Production steps: cut → weld → paint, one at a time ────────────────
+    function stepField(s) { return s == 'cut' ? 'cutAt' : (s == 'weld' ? 'weldedAt' : 'paintedAt'); }
+    function stepByField(s) { return s == 'cut' ? 'cutBy' : (s == 'weld' ? 'weldedBy' : 'paintedBy'); }
+    function stepAllowed(s, p) {
+      return (s == 'cut' && !('cutAt' in p))
+        || (s == 'weld' && ('cutAt' in p) && !('weldedAt' in p))
+        || (s == 'paint' && ('weldedAt' in p) && !('paintedAt' in p));
+    }
+
+    // One step added to `before.production`, recorded now by the caller.
+    function advanced(before, after) {
+      let s = after.lastStep.step;
+      let f = stepField(s);
+      let fb = stepByField(s);
+      let p = before.get('production', {});
+      let q = after.production;
+      let d = q.diff(p);
+      return s in ['cut', 'weld', 'paint']
+        && stepAllowed(s, p)
+        && d.affectedKeys().hasOnly([f, fb])
+        && d.addedKeys().hasAll([f, fb])
+        && q[f] == request.time
+        && byMe(q[fb])
+        && after.lastStep.at == request.time
+        && byMe(after.lastStep.by)
+        && after.lastStep.keys().hasOnly(['step', 'at', 'by']);
+    }
+
+    // The last step removed, within 5 minutes, by the same worker or an admin.
+    function undone(before, after) {
+      let s = before.lastStep.step;
+      let f = stepField(s);
+      let q = after.production;
+      return request.time < before.lastStep.at + duration.value(5, 'm')
+        && (byMe(before.lastStep.by) || isAdmin())
+        && before.production.diff(q).affectedKeys().hasOnly([f, stepByField(s)])
+        && !(f in q);
+    }
+    // Advance when the write carries a new lastStep; undo when it removes it.
+    function isAdvance() { return 'lastStep' in request.resource.data; }
+    function isUndo() { return ('lastStep' in resource.data) && !('lastStep' in request.resource.data); }
 
     // ── users/{uid} ─────────────────────────────────────────────────────────
     match /users/{uid} {
-      // Owners can always read their own profile (also when suspended, so the
-      // app can show "account suspended"); the admin reads everyone.
+      // Owners can always read their own profile (also when suspended or signed out,
+      // so the site can show why); the admin reads everyone.
       allow get: if isSelf(uid) || isAdmin();
       allow list: if isAdmin();
 
-      // Owner: name and phone only.
+      // Customer sign-up (was registerCustomer): an exact, zero-balance profile.
+      allow create: if isSelf(uid)
+                    && request.resource.data.keys().hasOnly([
+                         'name', 'phone', 'email', 'role', 'isActive', 'verified', 'balanceCents',
+                         'totalChargedCents', 'totalPaidCents', 'pendingOrders', 'createdAt'])
+                    && request.resource.data.keys().hasAll([
+                         'name', 'phone', 'email', 'role', 'isActive', 'verified', 'balanceCents',
+                         'totalChargedCents', 'totalPaidCents', 'pendingOrders', 'createdAt'])
+                    && validName(request.resource.data.name)
+                    && validPhone(request.resource.data.phone)
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.role == 'customer'
+                    && request.resource.data.isActive == true
+                    && request.resource.data.verified == false
+                    && request.resource.data.balanceCents == 0
+                    && request.resource.data.totalChargedCents == 0
+                    && request.resource.data.totalPaidCents == 0
+                    && request.resource.data.pendingOrders == 0
+                    && request.resource.data.createdAt == request.time;
+
+      // Admin creates staff profiles.
+      allow create: if isAdmin()
+                    && request.resource.data.role in ['admin', 'worker']
+                    && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'role', 'isActive', 'createdAt']);
+
+      // Owner: name and phone.
       allow update: if isSelf(uid)
-                    && resource.data.isActive == true
+                    && active(resource.data)
                     && changedOnly(['name', 'phone'])
                     && validName(request.resource.data.name)
                     && validPhone(request.resource.data.phone);
 
-      // Admin: name/phone for anyone; role/isActive for STAFF only.
-      // Customer isActive / verified and every balance field go through callables.
-      allow update: if isAdmin()
-                    && (
-                      changedOnly(['name', 'phone'])
-                      || (resource.data.role in ['admin', 'worker']
-                          && request.resource.data.role in ['admin', 'worker']
-                          && changedOnly(['name', 'phone', 'role', 'isActive']))
-                    );
+      // Owner: sign out everywhere (FR-004).
+      allow update: if isSelf(uid)
+                    && changedOnly(['signedOutAt'])
+                    && request.resource.data.signedOutAt == request.time;
 
-      // Admin creates staff accounts (customers register via registerCustomer).
-      allow create: if isAdmin()
-                    && request.resource.data.role in ['admin', 'worker']
-                    && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'role', 'isActive', 'createdAt']);
+      // Customer places an order: one more pending order, linked to the new order.
+      allow update: if isSelf(uid)
+                    && isCustomer()
+                    && changedOnly(['pendingOrders', 'lastOrderId'])
+                    && request.resource.data.pendingOrders == resource.data.get('pendingOrders', 0) + 1
+                    && (resource.data.verified == true || request.resource.data.pendingOrders <= 3)
+                    && !exists(orderPath(request.resource.data.lastOrderId))
+                    && existsAfter(orderPath(request.resource.data.lastOrderId))
+                    && getAfter(orderPath(request.resource.data.lastOrderId)).data.customerId == uid;
+
+      // Admin.
+      allow update: if isAdmin()
+                    && changedOnly([
+                         'name', 'phone', 'role', 'isActive', 'verified', 'pendingOrders', 'lastEventId',
+                         'balanceCents', 'totalChargedCents', 'totalPaidCents', 'lastLedgerId'])
+                    && (!changed(['name']) || validName(request.resource.data.name))
+                    && (!changed(['phone']) || validPhone(request.resource.data.phone))
+                    && (!changed(['balanceCents', 'totalChargedCents', 'totalPaidCents', 'lastLedgerId'])
+                        || (resource.data.role == 'customer' && ledgerConsistent(uid)))
+                    && (!changed(['role'])
+                        || (resource.data.role in ['admin', 'worker'] && request.resource.data.role in ['admin', 'worker']))
+                    && (!changed(['isActive', 'verified'])
+                        || resource.data.role != 'customer'
+                        || eventLinked())
+                    && (!changed(['verified']) || resource.data.role == 'customer')
+                    && (!changed(['pendingOrders'])
+                        || (request.resource.data.pendingOrders == resource.data.get('pendingOrders', 0) - 1
+                            && request.resource.data.pendingOrders >= 0));
     }
 
     // ── models/{modelId} ────────────────────────────────────────────────────
@@ -99,16 +227,43 @@ service cloud.firestore {
     }
 
     // ── offers/{offerId} ────────────────────────────────────────────────────
-    // Dates are enforced by the website and by placeOrder; the rule only hides
-    // offers the admin switched off.
+    function validOffer(o) {
+      return o.kind in ['discount', 'bundle']
+        && o.title is string && o.title.size() >= 2 && o.title.size() <= 80
+        && o.startsAt is timestamp && o.endsAt is timestamp && o.startsAt < o.endsAt
+        && o.isActive is bool
+        && (
+          (o.kind == 'discount'
+            && o.modelIds is list && o.modelIds.size() >= 1 && o.modelIds.size() <= 100
+            && o.discountType in ['percent', 'amount']
+            && o.value is int && o.value > 0
+            && (o.discountType == 'amount' || o.value <= 90))
+          || (o.kind == 'bundle'
+            && o.items is list && o.items.size() >= 2 && o.items.size() <= 10
+            && o.bundlePriceCents is int && o.bundlePriceCents > 0
+            && o.allowSurcharges is bool)
+        );
+    }
+
     match /offers/{offerId} {
       allow read: if resource.data.isActive == true || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && validOffer(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ── publicCatalog/current — one-read catalog for the website ───────────
+    match /publicCatalog/{docId} {
+      allow read: if true;
+      allow write: if isAdmin()
+                   && docId == 'current'
+                   && request.resource.data.keys().hasOnly(['models', 'offers', 'updatedAt'])
+                   && request.resource.data.models is list
+                   && request.resource.data.offers is list
+                   && request.resource.data.updatedAt == request.time;
     }
 
     // ── carts/{uid} ─────────────────────────────────────────────────────────
-    // Shape is checked here; each line is re-validated and re-priced on the
-    // server by placeOrder, so prices in a cart are never trusted.
+    // Choices only; the admin app prices every order from the catalog.
     match /carts/{uid} {
       allow read: if (isSelf(uid) && isCustomer()) || isAdmin();
       allow create, update: if isSelf(uid) && isCustomer()
@@ -119,53 +274,275 @@ service cloud.firestore {
       allow delete: if isSelf(uid) && isCustomer();
     }
 
-    // ── orders/{orderId} — written only by Cloud Functions ─────────────────
+    // ── orders/{orderId} ────────────────────────────────────────────────────
     match /orders/{orderId} {
       allow read: if (isCustomer() && resource.data.customerId == request.auth.uid) || isAdmin();
-      allow write: if false;
+
+      // Customer request (was placeOrder): choices and an estimate, never a price.
+      allow create: if isCustomer()
+                    && request.resource.data.keys().hasOnly([
+                         'customerId', 'customerName', 'customerPhone', 'lines', 'estimatedTotalCents',
+                         'estimatedDays', 'customerNote', 'status', 'production', 'createdAt'])
+                    && request.resource.data.keys().hasAll([
+                         'customerId', 'customerName', 'customerPhone', 'lines', 'estimatedTotalCents',
+                         'status', 'createdAt'])
+                    && request.resource.data.customerId == request.auth.uid
+                    && request.resource.data.status == 'awaiting_approval'
+                    && request.resource.data.customerName == me().name
+                    && request.resource.data.customerPhone == me().phone
+                    && request.resource.data.lines is list
+                    && request.resource.data.lines.size() >= 1
+                    && request.resource.data.lines.size() <= 50
+                    && request.resource.data.estimatedTotalCents is int
+                    && request.resource.data.estimatedTotalCents >= 0
+                    && (!('estimatedDays' in request.resource.data)
+                        || (request.resource.data.estimatedDays is int && request.resource.data.estimatedDays <= 30))
+                    && (!('customerNote' in request.resource.data)
+                        || (request.resource.data.customerNote is string && request.resource.data.customerNote.size() <= 1000))
+                    && (!('production' in request.resource.data) || request.resource.data.production == {})
+                    && request.resource.data.createdAt == request.time
+                    && getAfter(userPath(request.auth.uid)).data.lastOrderId == orderId;
+
+      // Admin: approve / reject / cancel / deliver (was approveOrder, rejectOrder, …).
+      allow update: if request.resource.data.status != resource.data.status
+                    && isAdmin()
+                    && (approve() || reject() || cancel() || deliver());
+
+      // Worker (or admin): a production step, mirrored on the factory copy.
+      allow update: if changedOnly(['production', 'lastStep', 'status', 'readyAt'])
+                    && resource.data.status in ['in_production', 'ready']
+                    && (isWorker() || isAdmin())
+                    && getAfter(prodPath(orderId)).data.production == request.resource.data.production
+                    && (
+                      (isAdvance()
+                        && resource.data.status == 'in_production'
+                        && advanced(resource.data, request.resource.data)
+                        && (
+                          (request.resource.data.lastStep.step == 'paint'
+                            && request.resource.data.status == 'ready'
+                            && request.resource.data.readyAt == request.time)
+                          || (request.resource.data.lastStep.step != 'paint'
+                            && !changed(['status', 'readyAt']))
+                        ))
+                      || (isUndo()
+                        && undone(resource.data, request.resource.data)
+                        && (
+                          (resource.data.status == 'ready'
+                            && resource.data.lastStep.step == 'paint'
+                            && request.resource.data.status == 'in_production'
+                            && !('readyAt' in request.resource.data))
+                          || (resource.data.status == 'in_production' && !changed(['status', 'readyAt']))
+                        ))
+                    );
+
+      // Worker note, mirrored on the factory copy.
+      allow update: if changedOnly(['workerNote'])
+                    && resource.data.status == 'in_production'
+                    && (isWorker() || isAdmin())
+                    && request.resource.data.workerNote is string
+                    && request.resource.data.workerNote.size() <= 500
+                    && getAfter(prodPath(orderId)).data.workerNote == request.resource.data.workerNote;
+
+      allow delete: if false;
+
+      function from(s) { return resource.data.status == s; }
+      function to(s)   { return request.resource.data.status == s; }
+
+      function approve() {
+        let o = request.resource.data;
+        let charged = o.totalCents > 0;
+        return from('awaiting_approval') && to('in_production')
+          && changedOnly([
+               'status', 'orderNumber', 'lines', 'subtotalCents', 'discountCents', 'totalCents',
+               'approvedAt', 'approvedBy', 'chargeLedgerId', 'estimatedDays', 'estimatedReadyDate', 'production'])
+          && o.orderNumber is string
+          && o.lines is list && o.lines.size() >= 1
+          && o.totalCents is int && o.totalCents >= 0
+          && o.subtotalCents is int && o.discountCents is int
+          && o.totalCents == o.subtotalCents - o.discountCents
+          && o.approvedAt == request.time
+          && byMe(o.approvedBy)
+          && existsAfter(prodPath(orderId))
+          && (
+            (charged
+              && !exists(ledgerPath(o.chargeLedgerId))
+              && getAfter(ledgerPath(o.chargeLedgerId)).data.type == 'order_charge'
+              && getAfter(ledgerPath(o.chargeLedgerId)).data.orderId == orderId
+              && getAfter(ledgerPath(o.chargeLedgerId)).data.amountCents == o.totalCents)
+            || (!charged && !('chargeLedgerId' in o))
+          );
+      }
+
+      function reject() {
+        let o = request.resource.data;
+        return from('awaiting_approval') && to('rejected')
+          && changedOnly(['status', 'rejectionReason', 'rejectedAt', 'rejectedBy'])
+          && validReason(o.rejectionReason)
+          && o.rejectedAt == request.time
+          && byMe(o.rejectedBy);
+      }
+
+      function cancel() {
+        let o = request.resource.data;
+        let wasCharged = resource.data.status in ['in_production', 'ready'] && resource.data.get('totalCents', 0) > 0;
+        return resource.data.status in ['awaiting_approval', 'in_production', 'ready'] && to('cancelled')
+          && changedOnly(['status', 'cancelReason', 'cancelledAt', 'cancelledBy', 'cancelledFrom', 'reversalLedgerId'])
+          && validReason(o.cancelReason)
+          && o.cancelledAt == request.time
+          && byMe(o.cancelledBy)
+          && o.cancelledFrom == resource.data.status
+          && (resource.data.status == 'awaiting_approval' || !existsAfter(prodPath(orderId)))
+          && (
+            (wasCharged
+              && !exists(ledgerPath(o.reversalLedgerId))
+              && getAfter(ledgerPath(o.reversalLedgerId)).data.type == 'order_reversal'
+              && getAfter(ledgerPath(o.reversalLedgerId)).data.orderId == orderId
+              && getAfter(ledgerPath(o.reversalLedgerId)).data.amountCents == -resource.data.totalCents)
+            || (!wasCharged && !('reversalLedgerId' in o))
+          );
+      }
+
+      function deliver() {
+        let o = request.resource.data;
+        return from('ready') && to('delivered')
+          && changedOnly(['status', 'deliveredAt', 'deliveredBy'])
+          && o.deliveredAt == request.time
+          && byMe(o.deliveredBy)
+          && !existsAfter(prodPath(orderId));
+      }
     }
 
     // ── productionOrders/{orderId} — price-free copy for the factory ───────
+    function noPrices(d) {
+      return !d.keys().hasAny([
+        'totalCents', 'subtotalCents', 'discountCents', 'estimatedTotalCents', 'customerPhone', 'customerId']);
+    }
+
     match /productionOrders/{orderId} {
       allow read: if isWorker() || isAdmin();
-      allow write: if false;
+
+      // Created by the approval batch (the order turns in_production at the same time).
+      allow create: if isAdmin()
+                    && noPrices(request.resource.data)
+                    && request.resource.data.keys().hasOnly([
+                         'orderNumber', 'customerName', 'lines', 'customerNote', 'production', 'stage', 'queuedAt', 'updatedAt'])
+                    && request.resource.data.production == {}
+                    && request.resource.data.stage == 'cutting'
+                    && request.resource.data.queuedAt == request.time
+                    && getAfter(orderPath(orderId)).data.status == 'in_production';
+
+      // A step (or its undo), mirrored on the order in the same batch.
+      allow update: if changedOnly(['production', 'lastStep', 'stage', 'updatedAt'])
+                    && request.resource.data.stage in ['cutting', 'welding', 'painting', 'done']
+                    && request.resource.data.updatedAt == request.time
+                    && (isWorker() || isAdmin())
+                    && getAfter(orderPath(orderId)).data.production == request.resource.data.production
+                    && (
+                      (isAdvance() && resource.data.stage != 'done' && advanced(resource.data, request.resource.data))
+                      || (isUndo() && undone(resource.data, request.resource.data))
+                    );
+
+      // Worker note (≤ 500 characters), mirrored on the order.
+      allow update: if changedOnly(['workerNote', 'updatedAt'])
+                    && resource.data.stage != 'done'
+                    && (isWorker() || isAdmin())
+                    && request.resource.data.workerNote is string
+                    && request.resource.data.workerNote.size() <= 500
+                    && request.resource.data.updatedAt == request.time
+                    && getAfter(orderPath(orderId)).data.workerNote == request.resource.data.workerNote;
+
+      // Removed when the admin delivers or cancels the order.
+      allow delete: if isAdmin()
+                    && getAfter(orderPath(orderId)).data.status in ['delivered', 'cancelled'];
     }
 
     // ── ledger/{entryId} — immutable account movements ──────────────────────
+    function validSign(type, amount) {
+      return (type == 'order_charge' && amount > 0)
+        || (type == 'payment' && amount < 0)
+        || (type == 'order_reversal' && amount < 0)
+        || (type == 'adjustment' && amount != 0);
+    }
+
     match /ledger/{entryId} {
       allow read: if (isCustomer() && resource.data.customerId == request.auth.uid) || isAdmin();
-      allow write: if false;
+
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasOnly([
+                         'customerId', 'type', 'amountCents', 'orderId', 'reason', 'note', 'actor',
+                         'balanceAfterCents', 'createdAt'])
+                    && request.resource.data.keys().hasAll([
+                         'customerId', 'type', 'amountCents', 'actor', 'balanceAfterCents', 'createdAt'])
+                    && request.resource.data.amountCents is int
+                    && validSign(request.resource.data.type, request.resource.data.amountCents)
+                    && request.resource.data.createdAt == request.time
+                    && byMe(request.resource.data.actor)
+                    && (request.resource.data.type != 'adjustment' || validReason(request.resource.data.reason))
+                    && (!('note' in request.resource.data)
+                        || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
+                    && getAfter(userPath(request.resource.data.customerId)).data.lastLedgerId == entryId
+                    && getAfter(userPath(request.resource.data.customerId)).data.balanceCents
+                         == request.resource.data.balanceAfterCents
+                    && existsAfter(eventPath(entryId))
+                    && (!(request.resource.data.type in ['order_charge', 'order_reversal'])
+                        || request.resource.data.orderId is string);
+
+      allow update, delete: if false;
     }
 
-    // ── sessions/{uid} — inactivity limit heartbeat (FR-003) ───────────────
-    match /sessions/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
-      allow create, update: if isSelf(uid)
-                    && request.resource.data.keys().hasOnly(['lastSeenAt'])
-                    && request.resource.data.lastSeenAt == request.time;
+    // ── securityEvents/{eventId} — written in the same batch as the change ──
+    match /securityEvents/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['type', 'actor', 'targetUid', 'details', 'createdAt', 'expireAt'])
+                    && request.resource.data.type in [
+                         'payment_recorded', 'adjustment', 'balance_change', 'price_change', 'offer_change',
+                         'customer_suspended', 'customer_reactivated', 'customer_verified',
+                         'order_approved', 'order_rejected', 'order_cancelled']
+                    && byMe(request.resource.data.actor)
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.expireAt is timestamp;
+      allow update, delete: if false;
     }
 
-    // ── settings / publicConfig / stats / securityEvents ───────────────────
+    // ── counters/orders — order numbers, assigned at approval ───────────────
+    match /counters/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next is int;
+      allow update: if isAdmin()
+                    && changedOnly(['next'])
+                    && request.resource.data.next == resource.data.next + 1;
+    }
+
+    // ── publicConfig/delivery — the website's delivery estimate inputs ──────
+    match /publicConfig/{docId} {
+      allow read: if true;
+      // Admin: settings (and anything else).
+      allow write: if isAdmin()
+                   && request.resource.data.keys().hasOnly([
+                        'openOrders', 'baseDays', 'maxDays', 'ordersPerExtraDay', 'weekendDays', 'timezone',
+                        'capacity', 'updatedAt']);
+      // Worker: the open-orders count moves by one with a paint step or its undo.
+      allow update: if isWorker()
+                    && docId == 'delivery'
+                    && changedOnly(['openOrders', 'updatedAt'])
+                    && (request.resource.data.openOrders == resource.data.openOrders - 1
+                        || request.resource.data.openOrders == resource.data.openOrders + 1)
+                    && request.resource.data.openOrders >= 0
+                    && request.resource.data.updatedAt == request.time;
+    }
+
+    // ── settings (admin only) ───────────────────────────────────────────────
     match /settings/{docId} {
       allow read, write: if isAdmin();
     }
 
-    match /publicConfig/{docId} {
-      allow read: if signedIn();
-      allow write: if false;
-    }
-
+    // ── Legacy collections (read-only, kept for old orders/history) ────────
     match /stats/{docId} {
       allow read: if isAdmin();
       allow write: if false;
     }
 
-    match /securityEvents/{eventId} {
-      allow read: if isAdmin();
-      allow write: if false;
-    }
-
-    // ── Legacy collections (read-only, kept for old orders/history) ────────
     match /products/{productId} {
       allow read: if isAdmin();
       allow write: if false;
@@ -176,6 +553,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // rateLimits, idempotency, counters: no client access (default deny).
+    // Anything else (e.g. sessions, rateLimits, idempotency left from the Cloud Functions era): no client access (default deny).
   }
 }

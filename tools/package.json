@@ -1,0 +1,30 @@
+{
+  "name": "tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Length Factory tools (Spark plan, no Cloud Functions): firestore.rules tests, emulator seed, catalog import and the v2 migration. Run with the Admin SDK from a trusted machine only.",
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-length-factory \"vitest run --project rules\"",
+    "test:scripts": "firebase emulators:exec --only firestore --project demo-length-factory \"vitest run --project scripts\"",
+    "import-catalog": "tsx src/scripts/import-catalog.ts",
+    "migrate-v2": "tsx src/scripts/migrate-v2.ts",
+    "seed-emulator": "tsx src/scripts/seed-emulator.ts"
+  },
+  "dependencies": {
+    "@lf/shared": "*",
+    "firebase-admin": "^14.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.4"
+  }
+}

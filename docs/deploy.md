@@ -1,42 +1,46 @@
 # النشر على الإنتاج (خطوات يعملها صاحب المشروع)
 
-الخطوات دي بتشتغل على مشروع Firebase الحقيقي `length-factory`، فبتتعمل من جهازك وبحسابك، وبالترتيب ده. قبل ما تبدأ لازم تكون خلّصت [security-setup.md](security-setup.md): خطة Blaze، و Identity Platform، و App Check، و Cloudinary، والأسرار.
+الخطوات دي بتشتغل على مشروع Firebase الحقيقي `length-factory` (خطة **Spark** المجانية) وعلى حساب Cloudflare بتاعك، فبتتعمل من جهازك وبحسابك، وبالترتيب ده.
+
+قبل ما تبدأ لازم تكون خلّصت [security-setup.md](security-setup.md): Authentication، و reCAPTCHA v3، و Cloudinary، والـ Worker.
 
 | المهمة | الخطوة |
 |:--|:--|
-| T126 | 1 لـ 4: نسخة احتياطية، الترحيل، ورفع الـ indexes والـ functions والـ rules |
-| T127 | 5 لـ 7: الموقع على App Hosting، والدومين، وشاشة المصنع، وتطبيق المدير |
+| T126 | 1 لـ 4: الترحيل، ورفع الـ indexes والـ rules |
+| T127 | 5 لـ 7: التطبيقات، والموقع على Cloudflare Pages، والدومين |
 | T125 / T124 | 8: فحص الـ headers والأداء بعد النشر |
 
 ## 0. التجهيز (مرة واحدة)
 
 ```powershell
 firebase login
-gcloud auth login
 gcloud auth application-default login   # سكريبت الترحيل بيستخدم الصلاحيات دي
-gcloud config set project length-factory
 npm install
 npm run build:shared
 ```
 
-اتأكد إن كل الاختبارات خضرا قبل النشر (شوف `README.md`، جزء Tests).
+اتأكد إن كل الاختبارات خضرا قبل النشر (شوف `specs/001-customer-website-orders/quickstart.md`، جزء الاختبارات الآلية).
 
-## 1. نسخة احتياطية من Firestore
+## 1. النسخة الاحتياطية
 
-```powershell
-gcloud firestore export gs://length-factory.appspot.com/backups/before-v2-$(Get-Date -Format yyyyMMdd-HHmm)
-```
-
-لو حصلت مشكلة، الرجوع بيكون بـ `gcloud firestore import` لنفس المسار.
+- الـ export الرسمي (`gcloud firestore export`) **محتاج Blaze**، فمش متاح على Spark.
+- الترحيل نفسه **مابيمسحش** بيانات قديمة:
+  - المدفوعات القديمة بتفضل في `payments`.
+  - الرصيد القديم بيتنقل لـ `legacyBalance`.
+  - كل الجديد بأرقام ثابتة، فلو شغلته تاني مابيكررش حاجة.
+- لو عايز نسخة برضه: من Firebase Console ← Firestore، صدّر المجموعات المهمة (users، orders، payments) يدوياً، أو حوّل لـ Blaze يوم الترحيل بس وارجع لـ Spark بعده.
 
 ## 2. الترحيل: تجربة الأول (dry run)
 
 ```powershell
-npm run migrate-v2 -w functions -- --project length-factory --dry-run
+npm run migrate-v2 -w tools -- --project length-factory --dry-run
 ```
 
 - السكريبت بيكتب `migration-report.json` في الفولدر اللي انت فيه. الملف ده فيه بيانات العملاء، فماتشاركوش ومايترفعش (الـ git بيتجاهله).
-- **راجع التقرير بنفسك**: عدد العملاء والطلبات والمدفوعات، وأي عميل رصيده مش مطابق لتاريخه (`mismatches`).
+- **راجع التقرير بنفسك**:
+  - عدد العملاء والطلبات والمدفوعات.
+  - أي عميل رصيده مش مطابق لتاريخه (`mismatches`).
+  - `publicCatalog`: عدد الموديلات المنشورة والعروض اللي هتظهر على الموقع.
 
 ## 3. الترحيل الحقيقي
 
@@ -44,70 +48,100 @@ npm run migrate-v2 -w functions -- --project length-factory --dry-run
 
 ```powershell
 # لو مفيش mismatches
-npm run migrate-v2 -w functions -- --project length-factory
+npm run migrate-v2 -w tools -- --project length-factory
 
 # لو فيه mismatches ووافقت تتسجل كتسويات في الكشف
-npm run migrate-v2 -w functions -- --project length-factory --reconcile
+npm run migrate-v2 -w tools -- --project length-factory --reconcile
 ```
 
-السكريبت بيرفض يكمل من غير `--reconcile` لو فيه أي رصيد مش مطابق.
+- السكريبت بيرفض يكمل من غير `--reconcile` لو فيه أي رصيد مش مطابق.
+- في الآخر بيكتب المستندين اللي الموقع بيقراهم:
+  - `publicConfig/delivery`: إعدادات التسليم وعدد الطلبات المفتوحة.
+  - `publicCatalog/current`: الكتالوج.
+- بعد كده تطبيق المدير بيحدّثهم لوحده مع كل حفظ.
 
-## 4. رفع الـ indexes ثم الـ functions ثم الـ rules
-
-الترتيب ده مهم. الـ indexes بتاخد وقت عشان تتبني، والـ functions لازم تكون شغالة قبل ما الـ rules الجديدة تمنع الكتابة المباشرة من الأجهزة.
+## 4. رفع الـ indexes ثم الـ rules
 
 ```powershell
 firebase deploy --only firestore:indexes --project length-factory
 # استنى لحد ما كل الـ indexes تبقى "Enabled" في Console ← Firestore ← Indexes
 
-# قيم الـ functions (مرة واحدة): عنوان الموقع اللي بيتعمله revalidate
-#   functions/.env.length-factory  →  SITE_URL=https://<الدومين>
-firebase deploy --only functions --project length-factory
-
 firebase deploy --only firestore:rules --project length-factory
 ```
 
-لو `REVALIDATE_SECRET` أو `CLOUDINARY_API_SECRET` مش متسجلين، `firebase deploy` هيطلب منك تكتبهم (Secret Manager). لازم تكون نفس القيمة في الـ functions وفي App Hosting.
+> **مهم**: الـ rules الجديدة بتمنع النسخة القديمة من التطبيق إنها تكتب الرصيد والطلبات مباشرة. ارفعها في نفس اليوم اللي هتنزّل فيه النسخة الجديدة من التطبيق (الخطوة 5)، في وقت مافيش فيه شغل.
 
-## 5. الموقع على Firebase App Hosting
-
-1. **أول مرة بس**: اعمل الـ backend واربطه بالـ GitHub repo، وخلّي الفرع `main` والـ Root directory `site`:
-   ```powershell
-   firebase apphosting:backends:create --project length-factory --location europe-west4
-   firebase apphosting:secrets:set REVALIDATE_SECRET --project length-factory
-   firebase apphosting:secrets:set CLOUDINARY_API_SECRET --project length-factory
-   ```
-2. في Console ← **App Hosting** ← الـ backend ← **Environment**، حط `NEXT_PUBLIC_FIREBASE_API_KEY` و `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY` (باقي القيم في `site/apphosting.yaml`).
-3. بعد كده، أي push على `main` بيعمل rollout لوحده. ممكن تعمل rollout يدوي من الـ Console.
-
-## 6. الدومين
-
-1. Console ← **App Hosting** ← الـ backend ← **Settings** ← **Custom domains** ← ضيف الدومين، واعمل سجلات الـ DNS اللي بيطلبها، واستنى الشهادة.
-2. ضيف الدومين في:
-   - **Authentication ← Settings ← Authorized domains**
-   - الدومينات المسموحة لمفتاح **reCAPTCHA Enterprise** بتاع App Check
-3. حدّث `SITE_URL` في الـ functions بالدومين الجديد، وارفعهم تاني:
-   ```powershell
-   firebase deploy --only functions --project length-factory
-   ```
-
-## 7. شاشة المصنع وتطبيق المدير
+## 5. تطبيق المدير وشاشة المصنع
 
 ```powershell
-# شاشة المصنع على الويب (Hosting target "factory"، شوف security-setup.md)
+# شاشة المصنع على الويب (Firebase Hosting، target "factory")
 $env:RECAPTCHA_SITE_KEY = "<site key>"; npm run deploy:factory
 
-# تطبيق المدير: العملاء اللي بيفتحوه بيتوجهوا للموقع، فلازم عنوانه
-flutter build apk --release --dart-define=SITE_URL=https://<الدومين> --dart-define=RECAPTCHA_SITE_KEY=<site key>
-flutter build windows --release --dart-define=SITE_URL=https://<الدومين> --dart-define=RECAPTCHA_SITE_KEY=<site key>
+# تطبيق المدير
+flutter build apk --release --dart-define=SITE_URL=https://<الدومين> --dart-define=RECAPTCHA_SITE_KEY=<site key> --dart-define=UPLOAD_SIGNER_URL=https://lf-upload-signature.<حسابك>.workers.dev
+flutter build windows --release --dart-define=SITE_URL=https://<الدومين> --dart-define=RECAPTCHA_SITE_KEY=<site key> --dart-define=UPLOAD_SIGNER_URL=https://lf-upload-signature.<حسابك>.workers.dev
 ```
+
+- **`UPLOAD_SIGNER_URL`**: عنوان الـ Worker (security-setup.md، خطوة 5). من غيره رفع الصور هيفشل.
+- **`SITE_URL`**: العملاء اللي بيفتحوا التطبيق بيتوجهوا للموقع.
+- **الموافقة التلقائية**: التطبيق وهو مفتوح بيوافق لوحده على طلبات العملاء الموثّقين، بالسعر الحالي. لو السعر اتغير عن اللي العميل شافه، الطلب بيستنى موافقتك. سيبه مفتوح على جهاز المكتب وقت الشغل.
+
+## 6. الموقع على Cloudflare Pages
+
+1. **أول مرة بس**: Cloudflare Dashboard ← **Workers & Pages** ← **Create** ← **Pages** ← **Connect to Git** ← اختار الـ repo.
+   - Production branch: `main`.
+   - Framework preset: **None**.
+   - Build command: `npm run build:shared && npm run build -w site`
+   - Build output directory: `site/out`
+   - Root directory: سيبه فاضي (جذر الـ repo).
+2. **Settings** ← **Variables and Secrets** (Production):
+
+   | الاسم | النوع | منين |
+   |:--|:--|:--|
+   | `NODE_VERSION` | Text | `22` |
+   | `NEXT_PUBLIC_FIREBASE_API_KEY` | Text | Firebase Console ← ⚙️ Project settings ← تطبيق الويب |
+   | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Text | نفس المكان |
+   | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Text | `length-factory` |
+   | `NEXT_PUBLIC_FIREBASE_APP_ID` | Text | نفس المكان |
+   | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Text | نفس المكان |
+   | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Text | `dytgdp642` |
+   | `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | Text | الـ Site key (security-setup.md، خطوة 3) |
+   | `APP_CHECK_DEBUG_TOKEN` | **Secret** | توكن الـ build (security-setup.md، خطوة 3) |
+
+   القيم اللي بتبدأ بـ `NEXT_PUBLIC_` بتبقى جوه الصفحات وده عادي، لأنها مش أسرار. السر الوحيد هو `APP_CHECK_DEBUG_TOKEN`، وده بيتستخدم وقت الـ build بس.
+3. **Save and Deploy**. بعد كده أي push على `main` بيعمل deploy لوحده.
+
+### الموديلات والأسعار الجديدة
+
+- الصفحات ثابتة، بس كل صفحة بتقرا الكتالوج الحالي أول ما تفتح. يعني تغيير سعر أو عرض بيبان على طول من غير build.
+- الموديل الجديد بيظهر على طول في `/models`، وصفحته بتفتح من غير build (عن طريق `404.html`). اعمل build بعدها عشان صفحته تبقى ثابتة وتظهر في جوجل:
+  - Pages ← المشروع ← **Settings** ← **Builds** ← **Deploy hooks** ← اعمل hook اسمه `catalog`، واحفظ الرابط عندك (ماتشاركوش).
+  - بعد إضافة موديل:
+    ```powershell
+    Invoke-WebRequest -Method Post -Uri "<رابط الـ deploy hook>"
+    ```
+
+## 7. الدومين
+
+1. Pages ← المشروع ← **Custom domains** ← ضيف الدومين.
+   - لو الدومين على Cloudflare، الـ DNS بيتظبط لوحده.
+   - لو برّه Cloudflare، اعمل الـ CNAME اللي بيطلبه.
+2. ضيف الدومين في:
+   - **Authentication ← Settings ← Authorized domains**
+   - الدومينات المسموحة لمفتاح **reCAPTCHA v3**
+3. لو `SITE_URL` في تطبيق المدير اتغير، ابنيه تاني (الخطوة 5).
 
 ## 8. الفحص بعد النشر
 
-1. **الـ headers**: افتح `https://securityheaders.com/?q=https://<الدومين>`. المطلوب A+. الصفحات الثابتة فيها `'unsafe-inline'` للسكريبتات (Next محتاجها في الصفحات المتخزنة)، والصفحات اللي فيها بيانات العميل بتستخدم nonce و `strict-dynamic`.
-2. **الأداء**: افتح PageSpeed Insights على `/` و `/models` وصفحة موديل، على Mobile. المطلوب LCP أقل من 2.5 ثانية، و Performance 90 أو أكتر، و Accessibility 95 أو أكتر. القياس ده هو المرجع، لأن القياس على جهاز التطوير وهو مشغّل الـ emulators بيطلع أبطأ من الحقيقة.
+1. **الـ headers**: افتح `https://securityheaders.com/?q=https://<الدومين>`. المطلوب A+.
+   - الـ headers بتيجي من `site/public/_headers`.
+   - كل صفحة فيها CSP في `<meta>` بيسمح بس بالسكريبتات بتاعتها بالظبط (hashes).
+2. **الأداء**: افتح PageSpeed Insights على `/` و `/models` وصفحة موديل، على Mobile.
+   - المطلوب: LCP أقل من 2.5 ثانية، و Performance 90 أو أكتر، و Accessibility 95 أو أكتر.
+   - القياس ده هو المرجع، لأن القياس على جهاز التطوير وهو مشغّل الـ emulators بيطلع أبطأ من الحقيقة.
 3. **السيناريوهات**: امشي على جدول السيناريوهات في `specs/001-customer-website-orders/quickstart.md` بحساب عميل تجريبي، وبعدين امسحه.
-4. **الـ npm audit**:
+4. **رفع صورة**: من التطبيق، ارفع صورة لموديل، واتأكد إنها ظاهرة في Cloudinary تحت `length_factory/models/...`.
+5. **الـ npm audit**:
    ```powershell
    npm audit --omit=dev
    ```
@@ -117,7 +151,7 @@ flutter build windows --release --dart-define=SITE_URL=https://<الدومين> 
 
 | المشكلة | الرجوع |
 |:--|:--|
-| الموقع | Console ← App Hosting ← **Rollouts** ← رجّع لآخر rollout سليم |
-| الـ functions | ارفع الـ commit السابق: `git checkout <sha>`، وبعدين `firebase deploy --only functions` |
-| الـ rules | Console ← Firestore ← **Rules** ← History ← رجّع النسخة السابقة |
-| البيانات | `gcloud firestore import` من النسخة الاحتياطية في الخطوة 1 |
+| الموقع | Pages ← المشروع ← **Deployments** ← آخر deploy سليم ← **Rollback** |
+| الـ Worker | `npx wrangler rollback` من `workers/upload-signature` |
+| الـ rules | Console ← Firestore ← **Rules** ← History ← رجّع النسخة السابقة (والتطبيق القديم يرجع يشتغل) |
+| الكتالوج على الموقع | افتح أي موديل في التطبيق واحفظه: `publicCatalog/current` بيتبني من جديد |

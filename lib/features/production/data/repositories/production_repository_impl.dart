@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/errors/error_mapper.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/services/functions_client.dart';
+import '../../../../core/services/operations_client.dart';
 import '../../domain/entities/production_order_entity.dart';
 import '../../domain/repositories/production_repository.dart';
 import '../datasources/production_remote_data_source.dart';
@@ -10,7 +10,7 @@ import '../datasources/production_remote_data_source.dart';
 /// T082 — Firestore stream for reading, Cloud Functions for every change.
 class ProductionRepositoryImpl implements ProductionRepository {
   final ProductionRemoteDataSource _remote;
-  final FunctionsClient _fn;
+  final OperationsClient _fn;
 
   ProductionRepositoryImpl(this._remote, this._fn);
 

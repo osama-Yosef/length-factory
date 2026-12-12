@@ -16,7 +16,6 @@ import {
 } from '@/lib/catalog';
 import { modelDeals } from '@/lib/offers-logic';
 
-export const revalidate = 300;
 
 const STEPS = [
   { n: '١', title: 'اختار الموديل', text: 'كل موديل بتخاناته وألوانه.' },

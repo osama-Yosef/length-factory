@@ -1,0 +1,15 @@
+# T143 — upload signer (research R17). Free Workers plan: 100k requests/day.
+name = "lf-upload-signature"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "length-factory"
+CLOUDINARY_CLOUD_NAME = "dytgdp642"
+# Browsers allowed to call it (the factory web app). The Windows/Android apps send no Origin.
+ALLOWED_ORIGINS = "https://length-factory-factory.web.app"
+
+# Secrets — never in this file:
+#   npx wrangler secret put CLOUDINARY_API_KEY
+#   npx wrangler secret put CLOUDINARY_API_SECRET
+# Local `wrangler dev`: put them in .dev.vars (git-ignored).

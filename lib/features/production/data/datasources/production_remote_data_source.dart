@@ -15,7 +15,12 @@ class ProductionRemoteDataSource {
       // Metadata changes tell us when the data is served from cache (offline).
       .snapshots(includeMetadataChanges: true)
       .map((snap) => ProductionQueueSnapshot(
-            snap.docs.map(ProductionOrderModel.fromDoc).toList(growable: false),
+            // Painted orders stay in the collection (stage 'done') until delivery, so a
+            // paint can still be undone; the queue shows only work left to do.
+            snap.docs
+                .where((d) => d.data()['stage'] != 'done')
+                .map(ProductionOrderModel.fromDoc)
+                .toList(growable: false),
             fromCache: snap.metadata.isFromCache,
           ));
 }

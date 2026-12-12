@@ -1,8 +1,7 @@
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:length_factory/core/errors/failures.dart';
-import 'package:length_factory/core/services/functions_client.dart';
+import 'package:length_factory/core/services/operations_client.dart';
 import 'package:length_factory/features/accounts/data/datasources/accounts_remote_data_source.dart';
 import 'package:length_factory/features/accounts/data/repositories/accounts_repository_impl.dart';
 import 'package:length_factory/features/accounts/domain/usecases/accounts_usecases.dart';
@@ -10,17 +9,12 @@ import 'package:length_factory/features/auth/data/models/user_model.dart';
 import 'package:length_factory/features/auth/domain/entities/user_entity.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockFunctions extends Mock implements FirebaseFunctions {}
-
-class _MockCallable extends Mock implements HttpsCallable {}
-
-class _MockResult extends Mock implements HttpsCallableResult<Object?> {}
+class _MockOps extends Mock implements OperationsClient {}
 
 class _MockRemote extends Mock implements AccountsRemoteDataSource {}
 
 void main() {
-  late _MockFunctions functions;
-  late _MockCallable callable;
+  late _MockOps ops;
   late RecordPaymentUseCase useCase;
   final customer = UserEntity(
       uid: 'c1', name: 'عميل', phone: '', email: '', role: 'customer', balance: 1053, createdAt: DateTime(2026));
@@ -28,46 +22,41 @@ void main() {
   RecordPaymentParams params(double amount, {String? notes}) =>
       RecordPaymentParams(customer: customer, amount: amount, idempotencyKey: 'key-1', notes: notes);
 
+  void answer(Either<Failure, int> r) => when(() => ops.call<int>(any(), any(), any())).thenAnswer((_) async => r);
+
   setUp(() {
-    functions = _MockFunctions();
-    callable = _MockCallable();
-    when(() => functions.httpsCallable(any(), options: any(named: 'options'))).thenReturn(callable);
-    final result = _MockResult();
-    when(() => result.data).thenReturn({'entryId': 'e1', 'balanceAfterCents': 53});
-    when(() => callable.call<Object?>(any())).thenAnswer((_) async => result);
-    useCase = RecordPaymentUseCase(AccountsRepositoryImpl(_MockRemote(), FunctionsClient(functions)));
+    ops = _MockOps();
+    answer(const Right(53));
+    useCase = RecordPaymentUseCase(AccountsRepositoryImpl(_MockRemote(), ops));
   });
 
-  test('calls recordPayment with whole cents, the note and the idempotency key', () async {
+  test('records the payment with whole cents, the note and the idempotency key', () async {
     final r = await useCase(params(1000.005, notes: '  كاش  '));
 
     expect(r, const Right<Failure, int>(53));
-    verify(() => functions.httpsCallable('recordPayment', options: any(named: 'options'))).called(1);
-    verify(() => callable.call<Object?>({
-          'customerId': 'c1',
-          'amountCents': 100001,
-          'idempotencyKey': 'key-1',
-          'note': 'كاش',
-        })).called(1);
+    verify(() => ops.call<int>(
+          'recordPayment',
+          {'customerId': 'c1', 'amountCents': 100001, 'idempotencyKey': 'key-1', 'note': 'كاش'},
+          any(),
+        )).called(1);
   });
 
   test('leaves out an empty note', () async {
     await useCase(params(10, notes: '   '));
-    verify(() => callable.call<Object?>({'customerId': 'c1', 'amountCents': 1000, 'idempotencyKey': 'key-1'}))
+    verify(() =>
+            ops.call<int>('recordPayment', {'customerId': 'c1', 'amountCents': 1000, 'idempotencyKey': 'key-1'}, any()))
         .called(1);
   });
 
-  test('rejects zero, more than owed, and notes over 300 characters without calling the server', () async {
+  test('rejects zero, more than owed, and notes over 300 characters without writing', () async {
     expect((await useCase(params(0))).isLeft(), isTrue);
     expect((await useCase(params(1053.01))).isLeft(), isTrue);
     expect((await useCase(params(5, notes: 'x' * 301))).isLeft(), isTrue);
-    verifyNever(() => callable.call<Object?>(any()));
+    verifyNever(() => ops.call<int>(any(), any(), any()));
   });
 
-  test('maps a server refusal to an Arabic failure', () async {
-    when(() => callable.call<Object?>(any())).thenThrow(
-      FirebaseFunctionsException(message: 'x', code: 'permission-denied', details: const {'reason': 'FORBIDDEN'}),
-    );
+  test('passes a refusal through as an Arabic failure', () async {
+    answer(Left(FunctionFailure.fromReason('FORBIDDEN')));
     final r = await useCase(params(10));
     expect(r.fold((f) => f, (_) => null), isA<FunctionFailure>());
   });

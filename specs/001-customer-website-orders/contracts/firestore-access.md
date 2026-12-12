@@ -8,28 +8,33 @@
 |:-:|:--|
 | R | قراءة |
 | W | كتابة |
-| ⚙️ | Cloud Functions بس (Admin SDK، والقواعد مابتطبقش عليه) |
+| ⚙️ | Cloud Functions بس (قبل 2026-12-12، مابقاش مستخدم) |
 | – | ممنوع |
 
-## جدول الصلاحيات
+## جدول الصلاحيات (Spark، 2026-12-12)
+
+مفيش ⚙️ تاني: مفيش Cloud Functions. كل كتابة متعددة المستندات batch واحدة، وتفاصيلها في [client-writes.md](./client-writes.md). "🔗" = لازم المستندات المرتبطة تتكتب في نفس الـ batch، والـ rules بتتأكد بـ `getAfter()`.
 
 | Path | زائر | عميل | عامل | مدير |
 |:--|:-:|:-:|:-:|:-:|
-| `users/{uid}` (نفسه) | – | R، و W على `name` و `phone` بس | R | R/W |
-| `users/{other}` | – | – | – | R. و W على `name` و `phone` و `role` بس (الرصيد ⚙️) |
-| `models/{id}` | R لو `status=="published"` | R لو `published` | R لو `published` | R/W |
-| `offers/{id}` | R لو نشط | R لو نشط | – | R/W |
-| `carts/{uid}` | – | R/W (سلته بس، وبالـ schema) | – | R |
-| `orders/{id}` | – | R لو `customerId == uid` | **–** | R. والكتابة ⚙️ |
-| `productionOrders/{id}` | – | – | R | R. والكتابة ⚙️ |
-| `ledger/{id}` | – | R لو `customerId == uid` | – | R. والكتابة ⚙️ |
-| `sessions/{uid}` | – | R. و W على `lastSeenAt == request.time` بس | – | R |
+| `users/{uid}` (نفسه) | – | R. create بروفايل عميل جديد بالظبط (رصيد 0). W على `name` و `phone`، و `signedOutAt`، و `pendingOrders` +1 🔗 طلب جديد | R | R/W |
+| `users/{other}` | – | – | – | R. W على الاسم والموبايل، ودور الموظفين، والرصيد 🔗 حركة جديدة، و `isActive`/`verified` للعميل 🔗 حدث أمان |
+| `models/{id}` | R لو `published` | R لو `published` | R لو `published` | R/W |
+| `offers/{id}` | R لو نشط | R لو نشط | – | R/W (بالتحقق من الحقول) |
+| `publicCatalog/current` | R | R | R | R/W |
+| `carts/{uid}` | – | R/W (سلته بس) | – | R |
+| `orders/{id}` | – | R لو بتاعه. create `awaiting_approval` من غير سعر 🔗 `pendingOrders` | **مفيش قراية**. update على حقول المراحل بس 🔗 نسخة المصنع | R. الموافقة 🔗 حركة + نسخة المصنع، والرفض، والإلغاء 🔗 حركة عكسية، والتسليم |
+| `productionOrders/{id}` | – | – | R. المراحل بالترتيب، والتراجع 5 دقايق، والملاحظة 🔗 الطلب | R. create عند الموافقة (من غير أسعار)، delete عند التسليم أو الإلغاء |
+| `ledger/{id}` | – | R لو بتاعه | – | R. create 🔗 الرصيد وحدث الأمان. مفيش تعديل ولا حذف |
+| `securityEvents/*` | – | – | – | R. create بس |
+| `counters/orders` | – | – | – | R. `next` +1 بس |
+| `publicConfig/delivery` | R | R | `openOrders` ±1 | R/W |
 | `settings/*` | – | – | – | R/W |
-| `publicConfig/*` | – | R | R | R. والكتابة ⚙️ |
-| `stats/*` | – | – | – | R. والكتابة ⚙️ |
-| `securityEvents/*` | – | – | – | R. والكتابة ⚙️ |
-| `rateLimits/*` و `idempotency/*` | – | – | – | – (⚙️ بس) |
+| `stats/*` *(legacy)* | – | – | – | R |
+| `sessions/*`، `rateLimits/*`، `idempotency/*` | – | – | – | – |
 | `products/*` و `payments/*` *(legacy)* | – | – | – | R |
+
+**الجلسة**: أي طلب من عميل بيترفض لو `auth_time` أقدم من 30 يوم. وأي طلب من أي حد بيترفض لو التوكن اتعمل قبل `users/{uid}.signedOutAt`.
 
 ## تغييرات عن القواعد الحالية
 

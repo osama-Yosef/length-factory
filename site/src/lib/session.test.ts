@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { heartbeatAction, HEARTBEAT_EVERY_MS, INACTIVITY_LIMIT_MS } from './session';
+import { SESSION_LIMIT_MS, sessionVerdict } from './session';
 
 const now = Date.UTC(2026, 11, 10, 12);
 
-describe('heartbeatAction (FR-003)', () => {
-  it('writes on the first visit', () => {
-    expect(heartbeatAction(null, now)).toBe('write');
+describe('sessionVerdict (FR-003, Spark: 30 days from sign-in)', () => {
+  it('keeps a recent sign-in', () => {
+    expect(sessionVerdict(now - 60_000, null, now)).toBe('ok');
+    expect(sessionVerdict(now - SESSION_LIMIT_MS, null, now)).toBe('ok');
   });
-  it('writes at most once a day', () => {
-    expect(heartbeatAction(now - 60_000, now)).toBe('none');
-    expect(heartbeatAction(now - HEARTBEAT_EVERY_MS + 1, now)).toBe('none');
-    expect(heartbeatAction(now - HEARTBEAT_EVERY_MS, now)).toBe('write');
+  it('ends 30 days after the sign-in', () => {
+    expect(sessionVerdict(now - SESSION_LIMIT_MS - 1, null, now)).toBe('expired');
   });
-  it('expires after 30 idle days, not before', () => {
-    expect(heartbeatAction(now - INACTIVITY_LIMIT_MS, now)).toBe('write');
-    expect(heartbeatAction(now - INACTIVITY_LIMIT_MS - 1, now)).toBe('expire');
+  it('ends every sign-in older than "sign out everywhere", not newer ones', () => {
+    expect(sessionVerdict(now - 10_000, now - 5_000, now)).toBe('revoked');
+    expect(sessionVerdict(now - 1_000, now - 5_000, now)).toBe('ok');
   });
 });
