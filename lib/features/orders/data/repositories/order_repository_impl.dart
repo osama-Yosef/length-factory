@@ -27,15 +27,13 @@ class OrderRepositoryImpl implements OrderRepository {
       guard(() => _remote.placeOrder(OrderModel.fromEntity(order)));
 
   @override
-  Future<Either<Failure, Unit>> updateStatus(String orderId, String newStatus) =>
-      guard(() async {
+  Future<Either<Failure, Unit>> updateStatus(String orderId, String newStatus) => guard(() async {
         await _remote.updateStatus(orderId, newStatus);
         return unit;
       });
 
   @override
-  Future<Either<Failure, Unit>> updatePaymentStatus(String orderId, String paymentStatus) =>
-      guard(() async {
+  Future<Either<Failure, Unit>> updatePaymentStatus(String orderId, String paymentStatus) => guard(() async {
         await _remote.updatePaymentStatus(orderId, paymentStatus);
         return unit;
       });

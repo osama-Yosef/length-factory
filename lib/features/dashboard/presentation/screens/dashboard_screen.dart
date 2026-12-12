@@ -46,6 +46,10 @@ class DashboardScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (state.production.overCapacity) ...[
+                  _OverCapacityBanner(openOrders: state.production.openOrders),
+                  const SizedBox(height: 12),
+                ],
                 _WelcomeCard(name: name, stats: s),
                 const SizedBox(height: 20),
                 const SectionTitle('نظرة سريعة', icon: Icons.insights_outlined),
@@ -58,25 +62,25 @@ class DashboardScreen extends StatelessWidget {
                   childAspectRatio: wide ? 2.4 : 1.9,
                   children: [
                     StatCard(
-                      title: 'طلبات منتظرة',
-                      value: '${s.count(OrderStatus.pending)}',
+                      title: 'بانتظار الموافقة',
+                      value: '${s.count(OrderStatus.awaitingApproval)}',
                       icon: Icons.hourglass_top_rounded,
                       color: AppColors.statusPending,
-                      onTap: () => onOpenOrders(OrderStatus.pending),
+                      onTap: () => onOpenOrders(OrderStatus.awaitingApproval),
                     ),
                     StatCard(
-                      title: 'جارٍ التنفيذ',
-                      value: '${s.count(OrderStatus.preparing)}',
-                      icon: Icons.engineering_rounded,
-                      color: AppColors.statusPreparing,
-                      onTap: () => onOpenOrders(OrderStatus.preparing),
+                      title: 'في المصنع دلوقتي',
+                      value: '${state.production.openOrders}',
+                      icon: Icons.precision_manufacturing_outlined,
+                      color: state.production.overCapacity ? AppColors.error : AppColors.statusPreparing,
+                      onTap: () => onOpenOrders(OrderStatus.inProduction),
                     ),
                     StatCard(
-                      title: 'طلبات مكتملة',
-                      value: '${s.count(OrderStatus.completed)}',
-                      icon: Icons.task_alt_rounded,
+                      title: 'جاهز للتسليم',
+                      value: '${s.count(OrderStatus.ready)}',
+                      icon: Icons.inventory_rounded,
                       color: AppColors.statusCompleted,
-                      onTap: () => onOpenOrders(OrderStatus.completed),
+                      onTap: () => onOpenOrders(OrderStatus.ready),
                     ),
                     StatCard(
                       title: 'طلبات اليوم',
@@ -104,14 +108,14 @@ class DashboardScreen extends StatelessWidget {
                       value: '${s.totalCustomers}',
                       icon: Icons.people_alt_rounded,
                       color: AppColors.secondaryDark,
-                      onTap: () => onOpenTab(3),
+                      onTap: () => onOpenTab(4),
                     ),
                     StatCard(
                       title: 'عملاء عليهم مستحقات',
                       value: '${s.customersWithDebt}',
                       icon: Icons.account_balance_wallet_outlined,
                       color: AppColors.warning,
-                      onTap: () => onOpenTab(3),
+                      onTap: () => onOpenTab(4),
                     ),
                   ],
                 ),
@@ -264,8 +268,7 @@ class _WeeklySalesChart extends StatelessWidget {
                         gridData: FlGridData(
                           drawVerticalLine: false,
                           horizontalInterval: maxY / 4,
-                          getDrawingHorizontalLine: (_) =>
-                              const FlLine(color: AppColors.border, strokeWidth: 1),
+                          getDrawingHorizontalLine: (_) => const FlLine(color: AppColors.border, strokeWidth: 1),
                         ),
                         barTouchData: BarTouchData(
                           touchTooltipData: BarTouchTooltipData(
@@ -395,8 +398,7 @@ class _StatusPieChart extends StatelessWidget {
                                   child: Text(FormatUtils.orderStatus(s),
                                       style: const TextStyle(fontWeight: FontWeight.w700)),
                                 ),
-                                Text('${stats.count(s)}',
-                                    style: const TextStyle(fontWeight: FontWeight.w900)),
+                                Text('${stats.count(s)}', style: const TextStyle(fontWeight: FontWeight.w900)),
                               ],
                             ),
                           ),
@@ -407,6 +409,38 @@ class _StatusPieChart extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// T115 — The factory queue is past capacity (stats/production.overCapacity):
+/// new website orders show the longest delivery estimate.
+class _OverCapacityBanner extends StatelessWidget {
+  final int openOrders;
+  const _OverCapacityBanner({required this.openOrders});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: AppColors.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'المصنع فوق طاقته: $openOrders طلب في التصنيع. '
+              'العملاء على الموقع شايفين أطول مدة تسليم لحد ما الطلبات تقل.',
+              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.5),
+            ),
+          ),
+        ],
       ),
     );
   }

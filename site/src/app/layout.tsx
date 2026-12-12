@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from 'next';
+import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
+
+import { Providers } from '@/components/providers';
+
+import './globals.css';
+
+const cairo = Cairo({
+  subsets: ['arabic', 'latin'],
+  weight: ['700', '800'],
+  variable: '--font-cairo',
+  display: 'swap',
+  // Headings only. Not preloaded: on a slow connection the preloaded fonts went ahead of
+  // the product image (the LCP) and delayed it by about a second (T124). It swaps in just after.
+  preload: false,
+});
+
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '500'],
+  variable: '--font-plex-arabic',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'لينث فاكتوري | أجسام مكاوي البخار',
+    template: '%s | لينث فاكتوري',
+  },
+  description: 'اطلب أجسام مكاوي البخار بالموديل والتخانة واللون اللي يناسبك، مباشرة من المصنع.',
+  robots: { index: true, follow: true },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0B0D10',
+  colorScheme: 'dark',
+};
+
+export default function RootLayout({ children }: LayoutProps<'/'>) {
+  return (
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${plexArabic.variable}`}>
+      <body className="flex min-h-dvh flex-col">
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,29 @@
+{
+  "name": "length-factory-monorepo",
+  "private": true,
+  "description": "Length Factory: customer website (web), Cloud Functions (functions) and shared domain logic (packages/shared). The Flutter app lives at the repository root.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "functions",
+    "site"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @lf/shared",
+    "emulators": "npm run build:shared && npm run build -w functions && firebase emulators:start --only auth,firestore,functions --project demo-length-factory",
+    "seed": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-length-factory npm run seed-emulator -w functions",
+    "test": "npm test -w @lf/shared && npm test -w functions",
+    "test:rules": "npm run test:rules -w functions",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "format": "prettier --write \"packages/**/*.ts\" \"functions/src/**/*.ts\" \"functions/test/**/*.ts\" \"site/src/**/*.{ts,tsx,css}\"",
+    "deploy:factory": "node scripts/deploy-factory.mjs"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  }
+}

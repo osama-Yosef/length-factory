@@ -51,10 +51,15 @@ class AppColors {
   /// Foreground color for an order status.
   static Color forOrderStatus(String status) {
     switch (status) {
+      case 'ready':
+        return info;
+      case 'in_production':
       case 'preparing':
         return statusPreparing;
+      case 'delivered':
       case 'completed':
         return statusCompleted;
+      case 'rejected':
       case 'cancelled':
         return statusCancelled;
       case 'pending':
@@ -66,10 +71,15 @@ class AppColors {
   /// Soft background color for an order status badge.
   static Color softForOrderStatus(String status) {
     switch (status) {
+      case 'ready':
+        return infoSoft;
+      case 'in_production':
       case 'preparing':
         return primarySoft;
+      case 'delivered':
       case 'completed':
         return successSoft;
+      case 'rejected':
       case 'cancelled':
         return errorSoft;
       case 'pending':

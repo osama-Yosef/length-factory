@@ -12,8 +12,7 @@ class WatchProductsUseCase extends StreamUseCase<List<ProductEntity>, bool> {
 
   /// [activeOnly] — `true` for the storefront, `false` for admin management.
   @override
-  Stream<List<ProductEntity>> call(bool activeOnly) =>
-      _repo.watchProducts(activeOnly: activeOnly);
+  Stream<List<ProductEntity>> call(bool activeOnly) => _repo.watchProducts(activeOnly: activeOnly);
 }
 
 Failure? _validate(String name, double price, int quantity) {
@@ -70,6 +69,5 @@ class SetProductActiveUseCase extends UseCase<Unit, SetProductActiveParams> {
   SetProductActiveUseCase(this._repo);
 
   @override
-  Future<Either<Failure, Unit>> call(SetProductActiveParams p) =>
-      _repo.setProductActive(p.productId, p.isActive);
+  Future<Either<Failure, Unit>> call(SetProductActiveParams p) => _repo.setProductActive(p.productId, p.isActive);
 }

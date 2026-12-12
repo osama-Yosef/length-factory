@@ -86,7 +86,6 @@ lib/firebase_options.dart
 **/macos/Flutter/ephemeral/
 
 # ── Web ────────────────────────────────────────────────────────────────────────
-lib/generated_plugin_registrant.dart
 
 # ── Windows ────────────────────────────────────────────────────────────────────
 **/windows/flutter/generated_plugin_registrant.cc
@@ -105,3 +104,27 @@ coverage/
 
 # ── Screenshots (add your real ones and remove this line) ─────────────────────
 # docs/screenshots/
+
+# ── Node / TypeScript (web, functions, packages) ───────────────────────────────
+node_modules/
+packages/*/dist/
+functions/lib/
+site/.next/
+site/out/
+*.tsbuildinfo
+.env*.local
+npm-debug.log*
+
+# ── Firebase emulators / scripts ───────────────────────────────────────────────
+emulator-data/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+migration-report.json
+service-account*.json
+
+# Firebase Functions local secrets
+functions/.secret.local
+
+# Local Claude Code tooling (machine-specific paths)
+.claude/

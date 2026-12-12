@@ -14,6 +14,7 @@ class UserModel extends UserEntity {
     super.balance,
     required super.createdAt,
     super.isActive,
+    super.verified,
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map, String documentId) {
@@ -23,9 +24,12 @@ class UserModel extends UserEntity {
       phone: map['phone'] as String? ?? '',
       email: map['email'] as String? ?? '',
       role: map['role'] as String? ?? UserRole.customer,
-      balance: (map['balance'] as num?)?.toDouble() ?? 0,
+      // The server keeps `balanceCents` (ledger, T033); `balance` is the pre-migration field.
+      balance:
+          map['balanceCents'] is num ? (map['balanceCents'] as num) / 100 : (map['balance'] as num?)?.toDouble() ?? 0,
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       isActive: map['isActive'] as bool? ?? true,
+      verified: map['verified'] as bool? ?? false,
     );
   }
 
@@ -38,6 +42,7 @@ class UserModel extends UserEntity {
         balance: e.balance,
         createdAt: e.createdAt,
         isActive: e.isActive,
+        verified: e.verified,
       );
 
   Map<String, dynamic> toMap() {

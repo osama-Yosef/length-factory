@@ -11,8 +11,7 @@ class ProductActionsCubit extends Cubit<SubmissionState> with SafeEmit {
   final UpdateProductUseCase _update;
   final SetProductActiveUseCase _setActive;
 
-  ProductActionsCubit(this._add, this._update, this._setActive)
-      : super(const SubmissionInitial());
+  ProductActionsCubit(this._add, this._update, this._setActive) : super(const SubmissionInitial());
 
   Future<void> add(ProductDraft draft) async {
     safeEmit(const SubmissionLoading());
@@ -38,8 +37,8 @@ class ProductActionsCubit extends Cubit<SubmissionState> with SafeEmit {
     r.fold(
       (f) => safeEmit(SubmissionFailure(f.message)),
       (_) => safeEmit(SubmissionSuccess(
-            isActive ? 'تمت إعادة عرض "${product.name}"' : 'تم إخفاء "${product.name}" من المتجر',
-          )),
+        isActive ? 'تمت إعادة عرض "${product.name}"' : 'تم إخفاء "${product.name}" من المتجر',
+      )),
     );
   }
 }

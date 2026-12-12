@@ -79,10 +79,8 @@ void main() {
     });
 
     test('each role is bounced to its own home', () {
-      expect(AppRouter.redirectFor(AuthState.authenticated(user(role: 'admin')), '/customer'),
-          AppRoutes.adminHome);
-      expect(AppRouter.redirectFor(AuthState.authenticated(user(role: 'worker')), '/login'),
-          AppRoutes.workerHome);
+      expect(AppRouter.redirectFor(AuthState.authenticated(user(role: 'admin')), '/customer'), AppRoutes.adminHome);
+      expect(AppRouter.redirectFor(AuthState.authenticated(user(role: 'worker')), '/login'), AppRoutes.workerHome);
       expect(AppRouter.redirectFor(AuthState.authenticated(user()), '/customer'), isNull);
     });
   });

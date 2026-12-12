@@ -45,7 +45,6 @@ class AppTheme {
       fontFamily: GoogleFonts.cairo().fontFamily,
       textTheme: textTheme,
       iconTheme: const IconThemeData(color: AppColors.textSecondary),
-
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
@@ -62,7 +61,6 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
       ),
-
       cardTheme: CardThemeData(
         color: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -73,7 +71,6 @@ class AppTheme {
           side: const BorderSide(color: AppColors.border),
         ),
       ),
-
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -86,7 +83,6 @@ class AppTheme {
           elevation: 0,
         ),
       ),
-
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.secondary,
@@ -96,7 +92,6 @@ class AppTheme {
           textStyle: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
-
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
@@ -106,20 +101,17 @@ class AppTheme {
           textStyle: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
-
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
           textStyle: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
-
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: AppColors.secondary,
         foregroundColor: Colors.white,
         elevation: 2,
       ),
-
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
@@ -139,7 +131,6 @@ class AppTheme {
         focusedErrorBorder: inputBorder(AppColors.error, 2),
         errorStyle: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
       ),
-
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         selectedColor: AppColors.primarySoft,
@@ -153,7 +144,6 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -162,31 +152,22 @@ class AppTheme {
         height: 68,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? AppColors.primary
-                : AppColors.textSecondary,
+            color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => GoogleFonts.cairo(
             fontSize: 12,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800
-                : FontWeight.w600,
-            color: states.contains(WidgetState.selected)
-                ? AppColors.primary
-                : AppColors.textSecondary,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
+            color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
       ),
-
       dividerTheme: const DividerThemeData(color: AppColors.border, thickness: 1),
-
       listTileTheme: const ListTileThemeData(
         iconColor: AppColors.textSecondary,
         textColor: AppColors.textPrimary,
       ),
-
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -198,7 +179,6 @@ class AppTheme {
         ),
         contentTextStyle: GoogleFonts.cairo(fontSize: 15, color: AppColors.textSecondary),
       ),
-
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
@@ -207,14 +187,12 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
       ),
-
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.textPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         contentTextStyle: GoogleFonts.cairo(color: Colors.white, fontWeight: FontWeight.w600),
       ),
-
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.primary),
     );
   }

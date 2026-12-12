@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:length_factory/core/errors/exceptions.dart';
 import 'package:length_factory/features/accounts/data/datasources/accounts_remote_data_source.dart';
 
 void main() {
@@ -25,21 +24,33 @@ void main() {
     });
   });
 
-  test('recordPayment: 5000 - 2000 = 3000 and a payment record is saved', () async {
-    await ds.recordPayment(customerId: 'c1', amount: 2000, adminId: 'a1', adminName: 'المدير');
+  test('watchPayments reads payment entries from the ledger, newest first', () async {
+    Future<void> entry(String id, String type, int cents, int minute, {String? note}) =>
+        db.collection('ledger').doc(id).set({
+          'customerId': 'c1',
+          'type': type,
+          'amountCents': cents,
+          'actor': {'uid': 'a1', 'name': 'المدير', 'role': 'admin'},
+          if (note != null) 'note': note,
+          'createdAt': Timestamp.fromDate(DateTime(2026, 12, 10, 9, minute)),
+        });
+    await entry('p1', 'payment', -200000, 1, note: 'كاش');
+    await entry('o1', 'order_charge', 500000, 2);
+    await entry('p2', 'payment', -50050, 3);
+    await db.collection('ledger').doc('other').set({
+      'customerId': 'c2',
+      'type': 'payment',
+      'amountCents': -100,
+      'createdAt': Timestamp.now(),
+    });
 
-    final user = await db.collection('users').doc('c1').get();
-    expect(user.data()!['balance'], 3000);
     final payments = await ds.watchPayments('c1').first;
-    expect(payments.single.amount, 2000);
-    expect(payments.single.adminName, 'المدير');
-  });
 
-  test('recordPayment rejects over-payment', () async {
-    await expectLater(
-      ds.recordPayment(customerId: 'c1', amount: 6000, adminId: 'a1', adminName: 'x'),
-      throwsA(isA<FirestoreException>()),
-    );
+    expect(payments.map((p) => p.id), ['p2', 'p1']);
+    expect(payments.first.amount, 500.5);
+    expect(payments.last.amount, 2000);
+    expect(payments.last.notes, 'كاش');
+    expect(payments.last.adminName, 'المدير');
   });
 
   test('watchCustomers / watchStaff split users by role', () async {

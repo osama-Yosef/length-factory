@@ -100,8 +100,7 @@ class ProductsCubit extends Cubit<ProductsState> with SafeEmit {
 
   void search(String query) => safeEmit(state.copyWith(query: query, error: state.error));
 
-  void setFilter(ProductFilter filter) =>
-      safeEmit(state.copyWith(filter: filter, error: state.error));
+  void setFilter(ProductFilter filter) => safeEmit(state.copyWith(filter: filter, error: state.error));
 
   @override
   Future<void> close() async {

@@ -14,12 +14,16 @@ class OrderCard extends StatelessWidget {
   final bool showCustomer;
   final bool showPrice;
 
+  /// T111 — arrived since the admin's last visit.
+  final bool isNew;
+
   const OrderCard({
     super.key,
     required this.order,
     this.onTap,
     this.showCustomer = true,
     this.showPrice = true,
+    this.isNew = false,
   });
 
   @override
@@ -45,6 +49,15 @@ class OrderCard extends StatelessWidget {
                     'طلب #${order.orderNumber}',
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                   ),
+                  if (isNew) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                      child: const Text('جديد',
+                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
                   const Spacer(),
                   StatusBadge(status: order.status),
                 ],

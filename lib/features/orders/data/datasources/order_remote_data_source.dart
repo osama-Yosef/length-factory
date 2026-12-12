@@ -20,12 +20,9 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
 
   OrderRemoteDataSourceImpl(this._firestore);
 
-  CollectionReference<Map<String, dynamic>> get _orders =>
-      _firestore.collection(FirestoreCollections.orders);
-  CollectionReference<Map<String, dynamic>> get _users =>
-      _firestore.collection(FirestoreCollections.users);
-  CollectionReference<Map<String, dynamic>> get _products =>
-      _firestore.collection(FirestoreCollections.products);
+  CollectionReference<Map<String, dynamic>> get _orders => _firestore.collection(FirestoreCollections.orders);
+  CollectionReference<Map<String, dynamic>> get _users => _firestore.collection(FirestoreCollections.users);
+  CollectionReference<Map<String, dynamic>> get _products => _firestore.collection(FirestoreCollections.products);
 
   List<OrderModel> _map(QuerySnapshot<Map<String, dynamic>> s) =>
       s.docs.map((d) => OrderModel.fromMap(d.data(), d.id)).toList();
@@ -33,15 +30,11 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
   // ─────────────────────────── Streams ───────────────────────────
 
   @override
-  Stream<List<OrderModel>> watchAllOrders() =>
-      _orders.orderBy('createdAt', descending: true).snapshots().map(_map);
+  Stream<List<OrderModel>> watchAllOrders() => _orders.orderBy('createdAt', descending: true).snapshots().map(_map);
 
   @override
-  Stream<List<OrderModel>> watchCustomerOrders(String customerId) => _orders
-      .where('customerId', isEqualTo: customerId)
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map(_map);
+  Stream<List<OrderModel>> watchCustomerOrders(String customerId) =>
+      _orders.where('customerId', isEqualTo: customerId).orderBy('createdAt', descending: true).snapshots().map(_map);
 
   /// FIFO production queue (pending + preparing).
   @override
@@ -71,9 +64,8 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
           throw FirestoreException('المنتج "${item.productName}" لم يعد متاحًا');
         }
         final available = (data['quantity'] as num?)?.toInt() ?? 0;
-        final alreadyRequested = order.items
-            .where((i) => i.productId == item.productId)
-            .fold<int>(0, (s, i) => s + i.quantity);
+        final alreadyRequested =
+            order.items.where((i) => i.productId == item.productId).fold<int>(0, (s, i) => s + i.quantity);
         if (available < alreadyRequested) {
           throw FirestoreException(
             'الكمية المتاحة من "${item.productName}" غير كافية (المتاح: $available)',

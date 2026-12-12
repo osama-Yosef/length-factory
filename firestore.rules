@@ -1,142 +1,181 @@
 rules_version = '2';
 
 // =============================================================================
-// Length Factory — Firestore Security Rules
-// =============================================================================
-// Role model: every authenticated user has exactly one role document at
-// /users/{uid} with a `role` field: "admin" | "customer" | "worker".
+// Length Factory — Firestore Security Rules (v2)
+// Reference: specs/001-customer-website-orders/contracts/firestore-access.md
+// Tests:     functions/test/rules/access.test.ts  (one test per matrix row)
 //
-// IMPORTANT: Worker accounts must NEVER be allowed to read product prices
-// or customer balances directly. Since Firestore cannot redact individual
-// fields within a document read, the Worker app's `orders` query must only
-// request the fields it needs at the client level — but as defense in depth,
-// these rules still block Workers from `get`-ing /products or /users docs
-// beyond their own profile.
+// Principles
+//  - Money and orders are written ONLY by Cloud Functions (Admin SDK bypasses
+//    these rules): orders, productionOrders, ledger, balances, stats, events.
+//  - Workers never read `orders` (prices). They read `productionOrders`, a
+//    price-free copy maintained by Cloud Functions.
+//  - Suspended accounts (isActive == false) lose every privilege.
+//  - Everything not explicitly allowed is denied.
 // =============================================================================
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------------------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------------------
-    function isSignedIn() {
+    // ── Helpers ─────────────────────────────────────────────────────────────
+    function signedIn() {
       return request.auth != null;
     }
 
-    function userRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function isAdmin() {
-      return isSignedIn() && userRole() == 'admin';
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    function isWorker() {
-      return isSignedIn() && userRole() == 'worker';
+    function activeRole(role) {
+      return hasProfile() && me().role == role && me().isActive == true;
     }
 
-    function isCustomer() {
-      return isSignedIn() && userRole() == 'customer';
+    function isAdmin()    { return activeRole('admin'); }
+    function isWorker()   { return activeRole('worker'); }
+    function isCustomer() { return activeRole('customer'); }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
-    // ---------------------------------------------------------------------
-    // users/{userId}
-    // ---------------------------------------------------------------------
-    match /users/{userId} {
-      // Admin: full access (manage customers, workers, other admins).
-      allow read, write: if isAdmin();
+    function validName(v)  { return v is string && v.size() >= 2 && v.size() <= 60; }
+    function validPhone(v) { return v is string && v.matches('^01[0125][0-9]{8}$'); }
 
-      // Customer: may read & update only their OWN profile, and must
-      // never be able to change their own `role` or `balance` directly
-      // (balance is only ever mutated server-side via transactions
-      // triggered through the app's checkout/payment Cloud logic, which
-      // runs under the authenticated user's own permissions through the
-      // repository transaction — role/balance edits from raw client
-      // writes are blocked below).
-      allow read: if isOwner(userId);
+    // ── users/{uid} ─────────────────────────────────────────────────────────
+    match /users/{uid} {
+      // Owners can always read their own profile (also when suspended, so the
+      // app can show "account suspended"); the admin reads everyone.
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
 
-      // (a) Profile edit: name / phone only — never role, balance or status.
-      allow update: if isOwner(userId)
-                    && request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['name', 'phone']);
+      // Owner: name and phone only.
+      allow update: if isSelf(uid)
+                    && resource.data.isActive == true
+                    && changedOnly(['name', 'phone'])
+                    && validName(request.resource.data.name)
+                    && validPhone(request.resource.data.phone);
 
-      // (b) Checkout transaction: a customer's balance may only INCREASE
-      // (the order total is added). Decreases happen via Admin payments.
-      allow update: if isCustomer() && isOwner(userId)
-                    && request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['balance'])
-                    && request.resource.data.balance > resource.data.balance;
+      // Admin: name/phone for anyone; role/isActive for STAFF only.
+      // Customer isActive / verified and every balance field go through callables.
+      allow update: if isAdmin()
+                    && (
+                      changedOnly(['name', 'phone'])
+                      || (resource.data.role in ['admin', 'worker']
+                          && request.resource.data.role in ['admin', 'worker']
+                          && changedOnly(['name', 'phone', 'role', 'isActive']))
+                    );
 
-      // Worker: may read only their own profile (e.g. to show their name).
-      allow read: if isWorker() && isOwner(userId);
-
-      // New customer self-registration (handled by AuthService right
-      // after Firebase Auth account creation).
-      allow create: if isOwner(userId)
-                    && request.resource.data.role == 'customer'
-                    && request.resource.data.balance == 0;
+      // Admin creates staff accounts (customers register via registerCustomer).
+      allow create: if isAdmin()
+                    && request.resource.data.role in ['admin', 'worker']
+                    && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'role', 'isActive', 'createdAt']);
     }
 
-    // ---------------------------------------------------------------------
-    // products/{productId}
-    // ---------------------------------------------------------------------
-    match /products/{productId} {
-      // Everyone signed in can view active products (storefront).
-      // Workers are intentionally allowed to read product *names* for
-      // the production queue, but the client UI never renders price
-      // fields for the Worker role — see note above.
-      allow read: if isSignedIn();
+    // ── models/{modelId} ────────────────────────────────────────────────────
+    match /models/{modelId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
 
-      // Only Admin can create/update/delete (soft-delete via isActive).
+      allow create, update: if isAdmin()
+                    && request.resource.data.keys().hasAll([
+                         'name', 'type', 'slug', 'status', 'baseImage', 'bodyMask', 'accessoryMask',
+                         'thicknesses', 'bodyColors', 'accessoryColors', 'comboImages', 'sortOrder'])
+                    && request.resource.data.status in ['draft', 'published', 'hidden']
+                    && request.resource.data.thicknesses is list
+                    && request.resource.data.thicknesses.size() >= 1
+                    && request.resource.data.bodyColors is list
+                    && request.resource.data.bodyColors.size() >= 1
+                    && request.resource.data.accessoryColors is list
+                    && request.resource.data.accessoryColors.size() >= 1;
+      // Models are hidden, never deleted (old orders keep their snapshot anyway).
+      allow delete: if false;
+    }
+
+    // ── offers/{offerId} ────────────────────────────────────────────────────
+    // Dates are enforced by the website and by placeOrder; the rule only hides
+    // offers the admin switched off.
+    match /offers/{offerId} {
+      allow read: if resource.data.isActive == true || isAdmin();
       allow create, update, delete: if isAdmin();
-
-      // Checkout transaction: a customer may only DECREASE `quantity`
-      // (never below zero) and may not touch any other field.
-      allow update: if isCustomer()
-                    && request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['quantity'])
-                    && request.resource.data.quantity < resource.data.quantity
-                    && request.resource.data.quantity >= 0;
     }
 
-    // ---------------------------------------------------------------------
-    // orders/{orderId}
-    // ---------------------------------------------------------------------
+    // ── carts/{uid} ─────────────────────────────────────────────────────────
+    // Shape is checked here; each line is re-validated and re-priced on the
+    // server by placeOrder, so prices in a cart are never trusted.
+    match /carts/{uid} {
+      allow read: if (isSelf(uid) && isCustomer()) || isAdmin();
+      allow create, update: if isSelf(uid) && isCustomer()
+                    && request.resource.data.keys().hasOnly(['lines', 'updatedAt'])
+                    && request.resource.data.lines is list
+                    && request.resource.data.lines.size() <= 50
+                    && request.resource.data.updatedAt == request.time;
+      allow delete: if isSelf(uid) && isCustomer();
+    }
+
+    // ── orders/{orderId} — written only by Cloud Functions ─────────────────
     match /orders/{orderId} {
-      // Admin: full access.
-      allow read, write: if isAdmin();
-
-      // Customer: may create an order for themselves, and may only
-      // read their own orders.
-      allow create: if isCustomer()
-                    && request.resource.data.customerId == request.auth.uid
-                    && request.resource.data.status == 'pending'
-                    && request.resource.data.paymentStatus == 'unpaid';
-      allow read: if isCustomer() && resource.data.customerId == request.auth.uid;
-
-      // Worker: may read active orders (production queue) and update
-      // ONLY the `status`, `completedAt` and `workerNote` fields — never
-      // price/payment fields.
-      allow read: if isWorker();
-      allow update: if isWorker()
-                    && request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status', 'completedAt', 'workerNote']);
+      allow read: if (isCustomer() && resource.data.customerId == request.auth.uid) || isAdmin();
+      allow write: if false;
     }
 
-    // ---------------------------------------------------------------------
-    // payments/{paymentId}
-    // ---------------------------------------------------------------------
+    // ── productionOrders/{orderId} — price-free copy for the factory ───────
+    match /productionOrders/{orderId} {
+      allow read: if isWorker() || isAdmin();
+      allow write: if false;
+    }
+
+    // ── ledger/{entryId} — immutable account movements ──────────────────────
+    match /ledger/{entryId} {
+      allow read: if (isCustomer() && resource.data.customerId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // ── sessions/{uid} — inactivity limit heartbeat (FR-003) ───────────────
+    match /sessions/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid)
+                    && request.resource.data.keys().hasOnly(['lastSeenAt'])
+                    && request.resource.data.lastSeenAt == request.time;
+    }
+
+    // ── settings / publicConfig / stats / securityEvents ───────────────────
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /publicConfig/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /stats/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /securityEvents/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── Legacy collections (read-only, kept for old orders/history) ────────
+    match /products/{productId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /payments/{paymentId} {
-      // Admin: full access (only Admin can confirm/record payments).
-      allow read, write: if isAdmin();
-
-      // Customer: may read only their own payment history. Never write.
-      allow read: if isCustomer() && resource.data.customerId == request.auth.uid;
+      allow read: if isAdmin();
+      allow write: if false;
     }
+
+    // rateLimits, idempotency, counters: no client access (default deny).
   }
 }

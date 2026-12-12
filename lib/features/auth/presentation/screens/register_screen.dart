@@ -127,9 +127,7 @@ class _RegisterViewState extends State<RegisterView> {
                           labelText: 'كلمة المرور',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            icon: Icon(_obscure
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined),
+                            icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
                         ),
@@ -146,8 +144,7 @@ class _RegisterViewState extends State<RegisterView> {
                           labelText: 'تأكيد كلمة المرور',
                           prefixIcon: Icon(Icons.lock_reset_outlined),
                         ),
-                        validator: (v) =>
-                            v != _passwordCtrl.text ? 'كلمتا المرور غير متطابقتين' : null,
+                        validator: (v) => v != _passwordCtrl.text ? 'كلمتا المرور غير متطابقتين' : null,
                       ),
                       const SizedBox(height: 28),
                       BlocBuilder<AuthFormCubit, SubmissionState>(

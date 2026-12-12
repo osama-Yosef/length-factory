@@ -1,0 +1,9 @@
+node_modules/
+dist/
+lib/
+build/
+coverage/
+.next/
+emulator-data/
+package-lock.json
+*.md

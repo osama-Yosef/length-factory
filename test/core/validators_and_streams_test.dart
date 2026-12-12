@@ -15,7 +15,13 @@ void main() {
     test('password', () {
       expect(Validators.password(''), isNotNull);
       expect(Validators.password('123'), isNotNull);
-      expect(Validators.password('123456'), isNull);
+      expect(Validators.password('123456'), isNotNull, reason: 'new passwords need 8+ characters');
+      expect(Validators.password('12345678'), isNull);
+    });
+
+    test('loginPassword accepts existing short passwords', () {
+      expect(Validators.loginPassword(''), isNotNull);
+      expect(Validators.loginPassword('123456'), isNull);
     });
 
     test('phone requires 11 digits', () {
@@ -68,8 +74,8 @@ void main() {
       final c = StreamController<int>();
       final results = <int>[];
 
-      final sub = combineLatest3<int, int, int, int>(a.stream, b.stream, c.stream, (x, y, z) => x + y + z)
-          .listen(results.add);
+      final sub =
+          combineLatest3<int, int, int, int>(a.stream, b.stream, c.stream, (x, y, z) => x + y + z).listen(results.add);
 
       a.add(1);
       b.add(10);

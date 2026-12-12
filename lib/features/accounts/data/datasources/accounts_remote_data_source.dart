@@ -4,8 +4,9 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/exceptions.dart';
-import '../../../../core/utils/format_utils.dart';
 import '../../../auth/data/models/user_model.dart';
+import '../../domain/entities/ledger_entry_entity.dart';
+import '../models/ledger_entry_model.dart';
 import '../models/payment_model.dart';
 
 /// Returns a [FirebaseAuth] bound to a *secondary* Firebase app, so that
@@ -27,13 +28,7 @@ abstract class AccountsRemoteDataSource {
   Stream<List<UserModel>> watchCustomers();
   Stream<List<UserModel>> watchStaff();
   Stream<List<PaymentModel>> watchPayments(String customerId);
-  Future<void> recordPayment({
-    required String customerId,
-    required double amount,
-    required String adminId,
-    required String adminName,
-    String? notes,
-  });
+  Stream<List<LedgerEntryEntity>> watchLedger(String customerId, {int limit = 200});
   Future<void> setUserActive(String uid, bool isActive);
   Future<void> createStaffAccount({
     required String name,
@@ -51,20 +46,15 @@ class AccountsRemoteDataSourceImpl implements AccountsRemoteDataSource {
 
   AccountsRemoteDataSourceImpl(this._firestore, this._secondaryAuth);
 
-  CollectionReference<Map<String, dynamic>> get _users =>
-      _firestore.collection(FirestoreCollections.users);
-  CollectionReference<Map<String, dynamic>> get _payments =>
-      _firestore.collection(FirestoreCollections.payments);
+  CollectionReference<Map<String, dynamic>> get _users => _firestore.collection(FirestoreCollections.users);
+  CollectionReference<Map<String, dynamic>> get _ledger => _firestore.collection('ledger');
 
   List<UserModel> _mapUsers(QuerySnapshot<Map<String, dynamic>> s) =>
       s.docs.map((d) => UserModel.fromMap(d.data(), d.id)).toList();
 
   @override
-  Stream<List<UserModel>> watchCustomers() => _users
-      .where('role', isEqualTo: UserRole.customer)
-      .orderBy('name')
-      .snapshots()
-      .map(_mapUsers);
+  Stream<List<UserModel>> watchCustomers() =>
+      _users.where('role', isEqualTo: UserRole.customer).orderBy('name').snapshots().map(_mapUsers);
 
   @override
   Stream<List<UserModel>> watchStaff() => _users
@@ -72,55 +62,30 @@ class AccountsRemoteDataSourceImpl implements AccountsRemoteDataSource {
       .snapshots()
       .map((s) => _mapUsers(s)..sort((a, b) => a.name.compareTo(b.name)));
 
+  /// Payments are `ledger` entries of type `payment` (legacy `payments` were migrated
+  /// there, T029). Uses the existing (customerId, createdAt) index and filters the type here.
   @override
-  Stream<List<PaymentModel>> watchPayments(String customerId) => _payments
+  Stream<List<PaymentModel>> watchPayments(String customerId) => _ledger
       .where('customerId', isEqualTo: customerId)
-      .orderBy('date', descending: true)
+      .orderBy('createdAt', descending: true)
+      .limit(200)
       .snapshots()
-      .map((s) => s.docs.map((d) => PaymentModel.fromMap(d.data(), d.id)).toList());
+      .map((s) => s.docs
+          .where((d) => d.data()['type'] == 'payment')
+          .map((d) => PaymentModel.fromLedger(d.data(), d.id))
+          .toList());
 
-  /// Example: balance 5000, pays 2000 → remaining 3000.
+  /// The whole account history, newest first (same index as payments).
   @override
-  Future<void> recordPayment({
-    required String customerId,
-    required double amount,
-    required String adminId,
-    required String adminName,
-    String? notes,
-  }) {
-    return _firestore.runTransaction((txn) async {
-      final customerRef = _users.doc(customerId);
-      final snap = await txn.get(customerRef);
-      if (!snap.exists) throw const FirestoreException('العميل غير موجود');
-
-      final balance = (snap.data()?['balance'] as num?)?.toDouble() ?? 0;
-      // Small epsilon avoids floating point false negatives.
-      if (amount - balance > 0.001) {
-        throw FirestoreException(
-          'قيمة الدفعة (${FormatUtils.currency(amount)}) أكبر من الرصيد الحالي (${FormatUtils.currency(balance)})',
-        );
-      }
-
-      txn.update(customerRef, {'balance': balance - amount});
-      final paymentRef = _payments.doc();
-      txn.set(
-        paymentRef,
-        PaymentModel(
-          id: paymentRef.id,
-          customerId: customerId,
-          amount: amount,
-          date: DateTime.now(),
-          adminId: adminId,
-          adminName: adminName,
-          notes: notes,
-        ).toMap(),
-      );
-    });
-  }
+  Stream<List<LedgerEntryEntity>> watchLedger(String customerId, {int limit = 200}) => _ledger
+      .where('customerId', isEqualTo: customerId)
+      .orderBy('createdAt', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((s) => s.docs.map((d) => LedgerEntryModel.fromMap(d.data(), d.id)).toList());
 
   @override
-  Future<void> setUserActive(String uid, bool isActive) =>
-      _users.doc(uid).update({'isActive': isActive});
+  Future<void> setUserActive(String uid, bool isActive) => _users.doc(uid).update({'isActive': isActive});
 
   @override
   Future<void> createStaffAccount({

@@ -25,6 +25,20 @@ class PaymentModel extends PaymentEntity {
     );
   }
 
+  /// A `ledger` entry of type `payment` (amountCents is negative there).
+  factory PaymentModel.fromLedger(Map<String, dynamic> map, String documentId) {
+    final actor = map['actor'] is Map ? map['actor'] as Map : const {};
+    return PaymentModel(
+      id: documentId,
+      customerId: map['customerId'] as String? ?? '',
+      amount: -((map['amountCents'] as num?) ?? 0) / 100,
+      date: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      adminId: actor['uid'] as String? ?? '',
+      adminName: actor['name'] as String? ?? '',
+      notes: map['note'] as String?,
+    );
+  }
+
   Map<String, dynamic> toMap() => {
         'customerId': customerId,
         'amount': amount,

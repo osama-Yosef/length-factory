@@ -26,8 +26,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl(this._auth, this._firestore);
 
-  CollectionReference<Map<String, dynamic>> get _users =>
-      _firestore.collection(FirestoreCollections.users);
+  CollectionReference<Map<String, dynamic>> get _users => _firestore.collection(FirestoreCollections.users);
 
   @override
   Stream<AuthSession> watchSession() {

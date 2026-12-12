@@ -44,8 +44,7 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Text(user.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                         Text(user.phone,
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(color: AppColors.textSecondary)),
+                            textDirection: TextDirection.ltr, style: const TextStyle(color: AppColors.textSecondary)),
                         Text(user.email, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                       ],
                     ),
@@ -69,8 +68,7 @@ class ProfileScreen extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.account_balance_wallet_rounded,
-                    size: 38, color: owes ? AppColors.error : AppColors.success),
+                Icon(Icons.account_balance_wallet_rounded, size: 38, color: owes ? AppColors.error : AppColors.success),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -166,14 +164,12 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
-                  decoration:
-                      const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined)),
+                  decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(Icons.phone_outlined)),
                   validator: Validators.phone,
                 ),
                 if (state is SubmissionFailure) ...[
                   const SizedBox(height: 12),
-                  Text(state.message,
-                      style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700)),
+                  Text(state.message, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700)),
                 ],
                 const SizedBox(height: 20),
                 PrimaryButton(

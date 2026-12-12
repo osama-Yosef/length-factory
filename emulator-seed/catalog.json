@@ -1,0 +1,58 @@
+[
+  {
+    "id": "tolo-saqet",
+    "name": "طوله ساقط",
+    "type": "مكواة بخار",
+    "description": "جسم مكواة بخار بتصميم طولي ساقط، مناسب للاستخدام الكثيف في محلات الكي والمصانع.",
+    "slug": "tolo-saqet",
+    "status": "published",
+    "baseImage": { "publicId": "local/tolo-saqet/base", "width": 1200, "height": 900 },
+    "bodyMask": { "publicId": "local/tolo-saqet/body-mask", "width": 1200, "height": 900 },
+    "accessoryMask": { "publicId": "local/tolo-saqet/accessory-mask", "width": 1200, "height": 900 },
+    "gallery": [],
+    "thicknesses": [
+      { "id": "t10", "label": "1 مم", "valueMm": 1, "priceCents": 45000, "isActive": true },
+      { "id": "t15", "label": "1.5 مم", "valueMm": 1.5, "priceCents": 52000, "isActive": true },
+      { "id": "t20", "label": "2 مم", "valueMm": 2, "priceCents": 60000, "isActive": true }
+    ],
+    "bodyColors": [
+      { "id": "black", "name": "أسود مطفي", "hex": "#1C1C1E", "surchargeCents": 0, "isActive": true },
+      { "id": "red", "name": "أحمر", "hex": "#B91C1C", "surchargeCents": 0, "isActive": true },
+      { "id": "blue", "name": "أزرق ملكي", "hex": "#1D4ED8", "surchargeCents": 0, "isActive": true },
+      { "id": "gold", "name": "دهبي مميز", "hex": "#C9A227", "surchargeCents": 1500, "isActive": true }
+    ],
+    "accessoryColors": [
+      { "id": "silver", "name": "فضي", "hex": "#C0C4CA", "surchargeCents": 0, "isActive": true },
+      { "id": "black", "name": "أسود", "hex": "#111111", "surchargeCents": 0, "isActive": true },
+      { "id": "copper", "name": "نحاسي مميز", "hex": "#B87333", "surchargeCents": 2000, "isActive": true }
+    ],
+    "comboImages": {},
+    "sortOrder": 0
+  },
+  {
+    "id": "modawara",
+    "name": "مدوّرة كلاسيك",
+    "type": "مكواة بخار",
+    "description": "جسم مكواة بخار بشكل مدوّر كلاسيكي، خفيف وسهل التشطيب.",
+    "slug": "modawara-classic",
+    "status": "published",
+    "baseImage": { "publicId": "local/tolo-saqet/base", "width": 1200, "height": 900 },
+    "bodyMask": { "publicId": "local/tolo-saqet/body-mask", "width": 1200, "height": 900 },
+    "accessoryMask": { "publicId": "local/tolo-saqet/accessory-mask", "width": 1200, "height": 900 },
+    "gallery": [],
+    "thicknesses": [
+      { "id": "t10", "label": "1 مم", "valueMm": 1, "priceCents": 38000, "isActive": true },
+      { "id": "t15", "label": "1.5 مم", "valueMm": 1.5, "priceCents": 43000, "isActive": true }
+    ],
+    "bodyColors": [
+      { "id": "white", "name": "أبيض", "hex": "#F2F2F2", "surchargeCents": 0, "isActive": true },
+      { "id": "black", "name": "أسود مطفي", "hex": "#1C1C1E", "surchargeCents": 0, "isActive": true }
+    ],
+    "accessoryColors": [
+      { "id": "silver", "name": "فضي", "hex": "#C0C4CA", "surchargeCents": 0, "isActive": true },
+      { "id": "chrome", "name": "كروم مميز", "hex": "#DDE3EA", "surchargeCents": 1000, "isActive": true }
+    ],
+    "comboImages": {},
+    "sortOrder": 1
+  }
+]

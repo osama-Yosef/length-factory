@@ -14,13 +14,16 @@ import '../../../orders/presentation/cubit/orders_cubit.dart';
 import '../../../orders/presentation/screens/order_details_screen.dart';
 import '../../../orders/presentation/widgets/order_card.dart';
 import '../cubit/account_actions_cubit.dart';
-import '../cubit/payments_cubit.dart';
+import '../cubit/ledger_cubit.dart';
 import '../cubit/users_cubit.dart';
-import '../widgets/payments_list.dart';
+import '../widgets/adjust_balance_sheet.dart';
+import '../widgets/ledger_list.dart';
 import '../widgets/record_payment_sheet.dart';
 import '../widgets/user_avatar.dart';
+import 'customers_screen.dart' show CustomerBadges;
 
-/// Admin view of one customer: balance, payments, orders, activation.
+/// Admin view of one customer: balance, account history, orders, verification,
+/// adjustments and suspension (all account changes go through callables, T108).
 class CustomerDetailsScreen extends StatelessWidget {
   final String uid;
   const CustomerDetailsScreen({super.key, required this.uid});
@@ -33,7 +36,7 @@ class CustomerDetailsScreen extends StatelessWidget {
           BlocProvider.value(value: context.read<UsersCubit>()),
           BlocProvider.value(value: context.read<AccountActionsCubit>()),
           BlocProvider.value(value: context.read<OrderActionsCubit>()),
-          BlocProvider(create: (_) => sl<PaymentsCubit>()..watch(uid)),
+          BlocProvider(create: (_) => sl<LedgerCubit>()..watch(uid)),
           BlocProvider(create: (_) => sl<OrdersCubit>()..watch(CustomerOrdersQuery(uid))),
         ],
         child: CustomerDetailsScreen(uid: uid),
@@ -58,7 +61,7 @@ class CustomerDetailsScreen extends StatelessWidget {
           title: Text(customer.name),
           bottom: const TabBar(
             labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            tabs: [Tab(text: 'الطلبات'), Tab(text: 'المدفوعات')],
+            tabs: [Tab(text: 'سجل الحساب'), Tab(text: 'الطلبات')],
           ),
         ),
         body: NestedScrollView(
@@ -67,8 +70,8 @@ class CustomerDetailsScreen extends StatelessWidget {
           ],
           body: TabBarView(
             children: [
+              const LedgerList(),
               _CustomerOrdersTab(),
-              ListView(padding: const EdgeInsets.all(12), children: const [PaymentsList()]),
             ],
           ),
         ),
@@ -88,8 +91,8 @@ class _ProfileHeader extends StatelessWidget {
       context,
       title: deactivate ? 'إيقاف الحساب' : 'تفعيل الحساب',
       message: deactivate
-          ? 'لن يتمكن ${customer.name} من تسجيل الدخول حتى يتم التفعيل مرة أخرى.'
-          : 'سيتمكن ${customer.name} من تسجيل الدخول مرة أخرى.',
+          ? '${customer.name} هيتقفل حسابه ويخرج من كل الأجهزة، ومش هيقدر يدخل لحد ما ترجّع تفعيله. طلباته المفتوحة ورصيده هيفضلوا زي ما هم.'
+          : '${customer.name} هيقدر يسجل دخول تاني.',
       confirmLabel: deactivate ? 'إيقاف' : 'تفعيل',
       destructive: deactivate,
     );
@@ -115,11 +118,10 @@ class _ProfileHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(customer.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                        CustomerBadges(customer: customer),
                         Text(customer.phone,
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(color: AppColors.textSecondary)),
-                        Text(customer.email,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                            textDirection: TextDirection.ltr, style: const TextStyle(color: AppColors.textSecondary)),
+                        Text(customer.email, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                       ],
                     ),
                   ),
@@ -138,7 +140,37 @@ class _ProfileHeader extends StatelessWidget {
                 label: 'تاريخ التسجيل',
                 value: FormatUtils.date(customer.createdAt),
               ),
-              const SizedBox(height: 10),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.verified_outlined),
+                title: const Text('عميل موثّق', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('طلبات العميل الموثّق بتدخل التصنيع على طول من غير موافقتك',
+                    style: TextStyle(fontSize: 12)),
+                value: customer.verified,
+                onChanged: (v) => context.read<AccountActionsCubit>().setVerified(customer, v),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => AdjustBalanceSheet.show(context, customer),
+                      icon: const Icon(Icons.tune),
+                      label: const Text('تسوية'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+                      onPressed: owes ? () => RecordPaymentSheet.show(context, customer) : null,
+                      icon: const Icon(Icons.payments_outlined),
+                      label: const Text('تسجيل دفعة'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -149,15 +181,6 @@ class _ProfileHeader extends StatelessWidget {
                       onPressed: () => _toggleActive(context),
                       icon: Icon(customer.isActive ? Icons.block : Icons.check_circle_outline),
                       label: Text(customer.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-                      onPressed: owes ? () => RecordPaymentSheet.show(context, customer) : null,
-                      icon: const Icon(Icons.payments_outlined),
-                      label: const Text('تسجيل دفعة'),
                     ),
                   ),
                 ],

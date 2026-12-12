@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../offers/presentation/cubit/offer_actions_cubit.dart';
+import '../../offers/presentation/cubit/offers_cubit.dart';
+import '../../offers/presentation/screens/offers_screen.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/widgets/submission_listener.dart';
 import '../../accounts/presentation/cubit/account_actions_cubit.dart';
+import '../../catalog/presentation/cubit/admin_models_cubit.dart';
+import '../../catalog/presentation/cubit/model_actions_cubit.dart';
+import '../../catalog/presentation/screens/admin_models_screen.dart';
 import '../../accounts/presentation/cubit/users_cubit.dart';
 import '../../accounts/presentation/screens/customers_screen.dart';
 import '../../accounts/presentation/screens/staff_screen.dart';
@@ -15,7 +21,6 @@ import '../../orders/presentation/cubit/orders_cubit.dart';
 import '../../orders/presentation/screens/admin_orders_screen.dart';
 import '../../products/presentation/cubit/product_actions_cubit.dart';
 import '../../products/presentation/cubit/products_cubit.dart';
-import '../../products/presentation/screens/admin_products_screen.dart';
 
 /// Admin area: Dashboard · Products · Orders · Customers · Staff.
 ///
@@ -30,16 +35,25 @@ class AdminShell extends StatelessWidget {
       providers: [
         BlocProvider(create: (_) => sl<DashboardCubit>()..watch()),
         BlocProvider(create: (_) => sl<ProductsCubit>()..watch(activeOnly: false)),
-        BlocProvider(create: (_) => sl<OrdersCubit>()..watch(const AllOrdersQuery())),
+        BlocProvider(
+            create: (_) => sl<OrdersCubit>()
+              ..watch(const AllOrdersQuery())
+              ..trackNewOrders()),
         BlocProvider(create: (_) => sl<UsersCubit>()..watchCustomers()),
         BlocProvider(create: (_) => sl<ProductActionsCubit>()),
         BlocProvider(create: (_) => sl<OrderActionsCubit>()),
         BlocProvider(create: (_) => sl<AccountActionsCubit>()),
+        BlocProvider(create: (_) => sl<AdminModelsCubit>()..watch()),
+        BlocProvider(create: (_) => sl<ModelActionsCubit>()),
+        BlocProvider(create: (_) => sl<OffersCubit>()..watch()),
+        BlocProvider(create: (_) => sl<OfferActionsCubit>()),
       ],
       child: const SubmissionListener<ProductActionsCubit>(
         child: SubmissionListener<OrderActionsCubit>(
           child: SubmissionListener<AccountActionsCubit>(
-            child: _AdminTabs(),
+            child: SubmissionListener<ModelActionsCubit>(
+              child: SubmissionListener<OfferActionsCubit>(child: _AdminTabs()),
+            ),
           ),
         ),
       ),
@@ -61,7 +75,7 @@ class _AdminTabsState extends State<_AdminTabs> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = context.select<OrdersCubit, int>((c) => c.state.countOf('pending'));
+    final pending = context.select<OrdersCubit, int>((c) => c.state.attentionCount);
 
     return Scaffold(
       body: IndexedStack(
@@ -71,10 +85,11 @@ class _AdminTabsState extends State<_AdminTabs> {
             onOpenTab: _go,
             onOpenOrders: (status) {
               context.read<OrdersCubit>().setStatusFilter(status);
-              _go(2);
+              _go(3);
             },
           ),
-          const AdminProductsScreen(),
+          const AdminModelsScreen(),
+          const OffersScreen(),
           const AdminOrdersScreen(),
           const CustomersScreen(),
           const StaffScreen(),
@@ -94,9 +109,14 @@ class _AdminTabsState extends State<_AdminTabs> {
               label: 'الرئيسية',
             ),
             const NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
-              label: 'المنتجات',
+              icon: Icon(Icons.category_outlined),
+              selectedIcon: Icon(Icons.category),
+              label: 'الكتالوج',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.local_offer_outlined),
+              selectedIcon: Icon(Icons.local_offer),
+              label: 'العروض',
             ),
             NavigationDestination(
               icon: Badge(
@@ -104,7 +124,11 @@ class _AdminTabsState extends State<_AdminTabs> {
                 label: Text('$pending'),
                 child: const Icon(Icons.receipt_long_outlined),
               ),
-              selectedIcon: const Icon(Icons.receipt_long),
+              selectedIcon: Badge(
+                isLabelVisible: pending > 0,
+                label: Text('$pending'),
+                child: const Icon(Icons.receipt_long),
+              ),
               label: 'الطلبات',
             ),
             const NavigationDestination(
