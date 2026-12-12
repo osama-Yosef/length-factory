@@ -3,8 +3,8 @@
 /**
  * T068 — The model page's interactive part: live preview, thickness and colour pickers,
  * a live price breakdown (FR-009a), note, quantity and "add to cart".
- * Prices are computed with the same @lf/shared code the server uses; the server re-prices
- * everything when the order is confirmed.
+ * Prices are computed with the same @lf/shared code the admin app's Dart port matches
+ * (shared fixtures); the admin app prices the order again when it approves it.
  */
 import {
   formatEGP,
@@ -25,26 +25,44 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useCart } from '@/lib/cart';
 import { CartFullError } from '@/lib/cart-logic';
-import type { CatalogModel } from '@/lib/catalog';
+import { discountOffersFor, type CatalogModel } from '@/lib/catalog-shape';
+import { useLiveCatalog } from '@/lib/live-catalog';
 
 const cheapest = <T extends { surchargeCents: number }>(list: T[]) =>
   list.reduce((best, c) => (c.surchargeCents < best.surchargeCents ? c : best), list[0]!);
 
 export function ModelConfigurator({
-  model,
-  offers,
+  model: builtModel,
+  offers: builtOffers,
 }: {
   model: CatalogModel;
   offers: DiscountOffer[];
 }) {
+  // T139 — the page was built earlier; prices and options switch to the live catalog.
+  const live = useLiveCatalog();
+  const model = live?.models.find((m) => m.id === builtModel.id) ?? builtModel;
+  const offers = useMemo(
+    () => (live ? discountOffersFor(live.offers, builtModel.id) : builtOffers),
+    [live, builtModel.id, builtOffers],
+  );
   const cart = useCart();
   const toast = useToast();
   const fly = useFlyToCart();
   const addRef = useRef<HTMLButtonElement>(null);
 
-  const [thicknessId, setThicknessId] = useState(model.thicknesses[0]!.id);
-  const [bodyColorId, setBodyColorId] = useState(cheapest(model.bodyColors).id);
-  const [accessoryColorId, setAccessoryColorId] = useState(cheapest(model.accessoryColors).id);
+  const [pickedThickness, setThicknessId] = useState(model.thicknesses[0]!.id);
+  const [pickedBody, setBodyColorId] = useState(cheapest(model.bodyColors).id);
+  const [pickedAccessory, setAccessoryColorId] = useState(cheapest(model.accessoryColors).id);
+  // A choice the live catalog no longer offers falls back to the default one.
+  const thicknessId = model.thicknesses.some((t) => t.id === pickedThickness)
+    ? pickedThickness
+    : model.thicknesses[0]!.id;
+  const bodyColorId = model.bodyColors.some((c) => c.id === pickedBody)
+    ? pickedBody
+    : cheapest(model.bodyColors).id;
+  const accessoryColorId = model.accessoryColors.some((c) => c.id === pickedAccessory)
+    ? pickedAccessory
+    : cheapest(model.accessoryColors).id;
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
   const [adding, setAdding] = useState(false);

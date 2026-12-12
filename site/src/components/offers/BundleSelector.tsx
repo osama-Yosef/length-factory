@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useCart } from '@/lib/cart';
 import { CartFullError, MAX_BUNDLE_QTY } from '@/lib/cart-logic';
-import type { CatalogModel } from '@/lib/catalog';
+import type { CatalogModel } from '@/lib/catalog-shape';
 
 const cheapest = <T extends { surchargeCents: number }>(list: T[]) =>
   list.reduce((best, c) => (c.surchargeCents < best.surchargeCents ? c : best), list[0]!);

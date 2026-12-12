@@ -1,15 +1,15 @@
 /**
- * T047 — Hybrid Content-Security-Policy (decision recorded in tasks.md T047):
+ * T047 / T142 — Content-Security-Policy for the static site (Spark plan, research R16).
  *
- *  - PRIVATE pages (login, register, cart, orders, account…) get a strict policy with a
- *    fresh nonce per request. These pages show personal data and are rendered per request
- *    anyway, so the nonce costs nothing. Each of them must render dynamically
- *    (`await connection()` or reading cookies/headers) so Next.js can stamp the nonce.
- *  - PUBLIC pages (home, models, offers) stay static and fast. Their policy has no nonce
- *    (Next's inline bootstrap scripts need 'unsafe-inline' there), but it still blocks
- *    framing, plugins, foreign scripts, foreign form targets and foreign connections.
+ * The site is plain files on Cloudflare Pages, so there is no per-request nonce. Instead:
+ *  - `scripts/csp-hashes.mjs` runs after `next build`, hashes every inline <script> of each
+ *    HTML page and puts a strict policy in that page's <head> (`buildCsp({ hashes })`):
+ *    only our own files, those exact inline scripts, and reCAPTCHA.
+ *  - `public/_headers` sends a baseline policy on every response (`buildCsp({})`) for what a
+ *    <meta> policy cannot do: frame-ancestors, and files that are not HTML.
+ * Browsers enforce both, so the stricter one wins for scripts.
  *
- * Pure functions so they can be unit-tested; `src/proxy.ts` applies them.
+ * Pure functions so they can be unit-tested; the build script imports this file.
  */
 
 /** Path prefixes rendered with the strict nonce policy. */
@@ -29,14 +29,15 @@ export function isPrivatePath(pathname: string): boolean {
 }
 
 export interface CspOptions {
-  /** present → strict policy for a private page */
-  nonce?: string;
+  /** present → strict per-page policy: exactly these inline scripts ('sha256-…' values) */
+  hashes?: string[];
+  /** the <meta> form: drops directives browsers ignore there (frame-ancestors…) */
+  meta?: boolean;
   isDev: boolean;
   /** local Firebase emulators (http://127.0.0.1:*) */
   useEmulators: boolean;
   /** Firebase auth domain, e.g. length-factory.firebaseapp.com */
   authDomain?: string;
-  functionsRegion?: string;
   projectId?: string;
 }
 
@@ -51,8 +52,8 @@ function connectSources(o: CspOptions): string[] {
     'https://content-firebaseappcheck.googleapis.com',
     'https://www.google.com',
   ];
-  if (o.projectId)
-    src.push(`https://${o.functionsRegion ?? 'europe-west1'}-${o.projectId}.cloudfunctions.net`);
+  // Breached-password check at sign-up (k-anonymity range API, T140).
+  src.push('https://api.pwnedpasswords.com');
   if (o.useEmulators)
     src.push('http://127.0.0.1:*', 'http://localhost:*', 'ws://127.0.0.1:*', 'ws://localhost:*');
   if (o.isDev) src.push('ws://localhost:*'); // Next dev HMR
@@ -62,10 +63,9 @@ function connectSources(o: CspOptions): string[] {
 const RECAPTCHA_SCRIPTS = ['https://www.google.com', 'https://www.gstatic.com'];
 
 export function buildCsp(o: CspOptions): string {
-  const scriptSrc = o.nonce
-    ? // 'strict-dynamic' lets reCAPTCHA (loaded by our nonce'd code) load its own scripts;
-      // the host list is only a fallback for very old browsers.
-      ["'self'", `'nonce-${o.nonce}'`, "'strict-dynamic'", ...RECAPTCHA_SCRIPTS]
+  // No 'strict-dynamic': it would also block our own <script src> chunks in the HTML.
+  const scriptSrc = o.hashes
+    ? ["'self'", ...o.hashes.map((h) => `'${h}'`), ...RECAPTCHA_SCRIPTS]
     : ["'self'", "'unsafe-inline'", ...RECAPTCHA_SCRIPTS];
   if (o.isDev) scriptSrc.push("'unsafe-eval'"); // React dev tooling only
 
@@ -89,17 +89,12 @@ export function buildCsp(o: CspOptions): string {
     'frame-ancestors': ["'none'"],
   };
 
+  if (o.meta) {
+    // Not allowed in a <meta> policy; the _headers baseline carries them.
+    delete directives['frame-ancestors'];
+  }
   const parts = Object.entries(directives).map(([k, v]) => `${k} ${v.join(' ')}`);
   // Would rewrite http://127.0.0.1 emulator calls to https in development.
   if (!o.isDev && !o.useEmulators) parts.push('upgrade-insecure-requests');
   return parts.join('; ');
-}
-
-/** 128-bit random nonce, base64. Works in the Edge and Node runtimes. */
-export function createNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
 }

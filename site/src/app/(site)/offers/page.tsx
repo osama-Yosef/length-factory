@@ -9,7 +9,6 @@ import type { Metadata } from 'next';
 import { OffersGrid } from '@/components/offers/OfferCards';
 import { getActiveOffers, getPublishedModels, renderTime } from '@/lib/catalog';
 
-export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'العروض',

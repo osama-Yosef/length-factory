@@ -13,6 +13,7 @@ const base = (over: Partial<CustomerOrder> = {}): CustomerOrder => ({
   subtotalCents: 0,
   discountCents: 0,
   totalCents: 0,
+  isEstimate: false,
   createdAt: t(8),
   ...over,
 });

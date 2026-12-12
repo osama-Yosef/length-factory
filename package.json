@@ -1,24 +1,25 @@
 {
   "name": "length-factory-monorepo",
   "private": true,
-  "description": "Length Factory: customer website (web), Cloud Functions (functions) and shared domain logic (packages/shared). The Flutter app lives at the repository root.",
+  "description": "Length Factory (Spark plan): static customer website (site), tools and rules tests (tools), upload signer (workers/upload-signature) and shared domain logic (packages/shared). The Flutter app lives at the repository root.",
   "engines": {
     "node": ">=22"
   },
   "workspaces": [
     "packages/*",
-    "functions",
+    "tools",
+    "workers/*",
     "site"
   ],
   "scripts": {
     "build:shared": "npm run build -w @lf/shared",
-    "emulators": "npm run build:shared && npm run build -w functions && firebase emulators:start --only auth,firestore,functions --project demo-length-factory",
-    "seed": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-length-factory npm run seed-emulator -w functions",
-    "test": "npm test -w @lf/shared && npm test -w functions",
-    "test:rules": "npm run test:rules -w functions",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-length-factory",
+    "seed": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-length-factory npm run seed-emulator -w tools",
+    "test": "npm test -w @lf/shared && npm test -w site && npm test -w workers/upload-signature",
+    "test:rules": "npm run test:rules -w tools",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "format": "prettier --write \"packages/**/*.ts\" \"functions/src/**/*.ts\" \"functions/test/**/*.ts\" \"site/src/**/*.{ts,tsx,css}\"",
+    "format": "prettier --write \"packages/**/*.ts\" \"tools/src/**/*.ts\" \"tools/test/**/*.ts\" \"workers/*/src/**/*.ts\" \"site/src/**/*.{ts,tsx,css}\"",
     "deploy:factory": "node scripts/deploy-factory.mjs"
   },
   "devDependencies": {

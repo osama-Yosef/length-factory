@@ -111,12 +111,12 @@ export function OrdersList() {
                   exit={reduce ? undefined : { opacity: 0 }}
                 >
                   <Link
-                    href={`/orders/${o.id}`}
+                    href={`/orders/view?id=${encodeURIComponent(o.id)}`}
                     className="glass flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] p-5 transition-colors hover:bg-white/5"
                   >
                     <div className="min-w-0">
                       <p className="font-bold tabular" dir="ltr">
-                        {o.orderNumber}
+                        {o.orderNumber || 'طلب جديد'}
                       </p>
                       <p className="mt-1 text-sm text-ink-muted">
                         {formatOrderDate(o.createdAt)} · {pieces} قطعة
@@ -124,7 +124,10 @@ export function OrdersList() {
                     </div>
                     <div className="flex items-center gap-4">
                       <StatusBadge order={o} />
-                      <span className="tabular font-bold">{formatEGP(o.totalCents)}</span>
+                      <span className="tabular font-bold">
+                        {o.isEstimate ? '≈ ' : ''}
+                        {formatEGP(o.totalCents)}
+                      </span>
                       <span aria-hidden className="text-ink-muted">
                         ‹
                       </span>

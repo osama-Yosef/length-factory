@@ -7,7 +7,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?style=flat-square&logo=dart&logoColor=white)](https://dart.dev)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore%20·%20Functions-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://firebase.google.com)
+[![Firebase](https://img.shields.io/badge/Firebase-Auth%20·%20Firestore%20·%20Spark-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://firebase.google.com)
 [![Platforms](https://img.shields.io/badge/Platforms-Web%20·%20Android%20·%20Windows-3DDC84?style=flat-square)](#getting-started)
 [![License](https://img.shields.io/badge/License-MIT-8B5CF6?style=flat-square)](LICENSE)
 
@@ -33,9 +33,10 @@ Length Factory has three surfaces on one Firebase backend:
 | **Admin app** (Flutter, Android and Windows) | Admins | Dashboard, catalog with images and masks, offers and bundles, order approval and cancellation, invoices and WhatsApp messages, customer balances and payments, staff |
 | **Factory screen** (Flutter web, Windows or Android) | Workers | The production queue: customer, quantities and colours, and three buttons (cut, weld, paint). No prices, ever |
 
-Every price, total, charge and balance is computed on the server (Cloud Functions). The
-clients only show what the server decided, and Firestore rules block any direct write to
-money or order state.
+It runs on the free Firebase **Spark** plan plus Cloudflare (free): no Cloud Functions.
+Customers can only place an order *request*; the admin app sets the final price, and every
+money change (charge, payment, reversal) is one Firestore transaction whose ledger entry,
+balance and links the security rules check field by field.
 
 ## Screenshots
 
@@ -115,20 +116,20 @@ money or order state.
 | Payments and adjustments | ✅ | – | – |
 | Production steps | – | – | ✅ in order, with undo |
 
-Roles are custom claims set by Cloud Functions. The rules are tested row by row
-(`functions/test/rules`) against `specs/001-customer-website-orders/contracts/firestore-access.md`.
+Roles come from each user's own `users/{uid}` document (`role`, `isActive`), which only an
+admin can change. The rules are tested row by row (`tools/test/rules`) against `specs/001-customer-website-orders/contracts/firestore-access.md`.
 
 ## Tech stack
 
 | Area | Choice |
 |:--|:--|
-| Website | Next.js 16 (App Router, ISR with tag revalidation), React 19, Tailwind CSS 4, Motion |
-| Backend | Cloud Functions for Firebase (TypeScript callables, triggers, scheduled jobs), Firestore, Identity Platform, App Check |
-| Shared logic | `packages/shared` (`@lf/shared`): pricing, offers, delivery estimate and Zod schemas, used by the site and the functions; Flutter runs the same pricing cases |
+| Website | Next.js 16 static export on Cloudflare Pages, React 19, Tailwind CSS 4, Motion; per-page CSP with script hashes |
+| Backend | Firestore + security rules (Spark plan), Firebase Auth, App Check (reCAPTCHA v3, Play Integrity); a Cloudflare Worker signs image uploads |
+| Shared logic | `packages/shared` (`@lf/shared`): pricing, offers, delivery estimate and Zod schemas, used by the site, the tools and the Worker; the Flutter app has a Dart port checked against the same pricing cases |
 | Admin app and factory screen | Flutter, Clean Architecture, Cubit (`flutter_bloc`), `get_it`, `dartz`, `go_router` |
-| Images | Cloudinary, signed uploads only (signature from a callable) |
+| Images | Cloudinary, signed uploads only (signature from the Worker, admins only) |
 | Documents | `pdf` + `printing` (invoice and work order) |
-| Tests | Vitest (shared, functions on the emulator, rules), Playwright + axe (website end to end and accessibility), Lighthouse CI, `flutter_test` / `bloc_test` / `mocktail` |
+| Tests | Vitest (shared, site, Worker, rules and scripts on the emulator), Playwright + axe (website end to end and accessibility), Lighthouse CI, `flutter_test` / `bloc_test` / `mocktail` |
 
 ## Architecture
 
@@ -136,23 +137,22 @@ Roles are custom claims set by Cloud Functions. The rules are tested row by row
           Customers                     Admins                     Factory floor
               │                           │                              │
    ┌──────────▼──────────┐   ┌────────────▼───────────┐   ┌──────────────▼───────────┐
-   │  site/  (Next.js)    │   │  Flutter admin app      │   │  Flutter factory screen   │
-   │  ISR pages, cart     │   │  Android · Windows      │   │  web · Windows · Android  │
+   │  site/ (static, CF    │   │  Flutter admin app      │   │  Flutter factory screen   │
+   │  Pages), cart        │   │  prices · approves      │   │  web · Windows · Android  │
    └──────────┬──────────┘   └────────────┬───────────┘   └──────────────┬───────────┘
-              │      callables, and reads the rules allow                 │ productionOrders only
+              │ order requests     transactions (ledger,  │ uploads        │ productionOrders only
+              │                    balance, links)        └─▶ CF Worker ──▶ Cloudinary
    ┌──────────▼─────────────────────────────▼────────────────────────────▼────────────┐
-   │  Cloud Functions: placeOrder, approveOrder, cancelOrder, recordPayment,           │
-   │  advanceProductionStep, ... · triggers: onModelWrite, onOfferWrite, ...           │
-   │  @lf/shared pricing · ledger · security events · site revalidation               │
-   └───────────────────────────────────────┬──────────────────────────────────────────┘
-                                           │
-                    Firestore (rules: no client writes to money or order state)
+   │  Firestore (Spark) + firestore.rules: every write checked field by field,         │
+   │  getAfter/existsAfter tie each ledger entry, balance and event together           │
+   │  publicCatalog/current · publicConfig/delivery: the site's two public reads       │
+   └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Money on the server.** `placeOrder` prices orders with the shared pricing code. Every charge, payment, adjustment and reversal is a `ledger` entry, and the balance is updated in the same transaction.
+- **Money only through checked transactions.** The website sends an order request with an estimate; the admin app prices it (or approves verified customers' orders automatically while it is open). Every charge, payment, adjustment and reversal is a `ledger` entry written with the balance in one transaction, and the rules verify the pair.
 - **Workers never receive a price.** Approved orders are copied to `productionOrders` without any money field, and workers cannot read `orders`.
-- **Static, fresh pages.** Catalog and offer pages are cached and refreshed by tag when the admin saves (`/api/revalidate`), plus an hourly job for offers that start or end.
-- **Audit trail.** Sign-ins, failures, approvals, cancellations and offer changes go to `securityEvents`.
+- **Static, fresh pages.** Pages are built from `publicCatalog/current`, which the admin app rewrites with every save; each page then reads it again in the browser, so price and offer changes show without a rebuild.
+- **Audit trail.** Approvals, payments, cancellations, suspensions and price and offer changes go to `securityEvents`, in the same transaction as the change.
 
 <details>
 <summary><b>Repository layout</b></summary>
@@ -162,7 +162,8 @@ site/                 Next.js website (customers)
   src/app/(site)/     pages: home, models, offers, cart, orders, account, auth
   src/components/     model preview, pickers, cart, offers, UI
   tests/e2e/          Playwright: order flow and accessibility
-functions/            Cloud Functions (callables, triggers, scheduled) and their tests
+tools/                rules tests, emulator seed, catalog import, v2 migration
+workers/upload-signature/  Cloudflare Worker that signs Cloudinary uploads
 packages/shared/      @lf/shared: pricing, offers, delivery, schemas
 lib/                  Flutter: admin app (main.dart) and factory screen (main_factory.dart)
   features/           auth, catalog, offers, orders, accounts, dashboard, production, shell
@@ -174,14 +175,14 @@ docs/                 security setup and deployment guides
 
 ## Getting started
 
-**Requirements:** Node.js 20+, Java 21+ (for the Firestore emulator), Firebase CLI, Flutter 3.24+.
+**Requirements:** Node.js 22+, Java 21+ (for the Firestore emulator), Firebase CLI, Flutter 3.24+.
 
 ```powershell
 npm install
 
-# Emulators (Auth, Firestore, Functions) and demo data
+# Emulators (Auth, Firestore) and demo data
 npm run emulators          # terminal 1
-npm run seed               # terminal 2 (fake accounts, see emulator-seed/README.md)
+npm run seed               # terminal 2 (fake accounts, see emulator-seed/accounts.json)
 
 # Website on http://localhost:3000
 npm run dev -w site
@@ -200,23 +201,24 @@ The admin app sends customers to the website. Pass its address at build time wit
 
 ```powershell
 npm test -w @lf/shared
-npm test -w functions                # with the emulators running
-npm run test:rules -w functions
 npm test -w site
+npm test -w workers/upload-signature
+npm run test:rules -w tools          # starts its own Firestore emulator
+npm run test:scripts -w tools
 npm run test:e2e -w site             # Playwright + axe, with the emulators and demo data
 npm run lighthouse -w site           # after `npm run build -w site`
 flutter test
 ```
 
-**Going live:** follow [docs/security-setup.md](docs/security-setup.md) (Identity Platform,
-App Check, Cloudinary, secrets), then [docs/deploy.md](docs/deploy.md) (migration, rules,
-functions, website, factory screen).
+**Going live:** follow [docs/security-setup.md](docs/security-setup.md) (Spark plan, Auth,
+App Check with reCAPTCHA v3, Cloudinary, the upload Worker), then [docs/deploy.md](docs/deploy.md)
+(migration, rules, apps, website on Cloudflare Pages).
 
 ## Roadmap
 
 - [x] Admin app: dashboard, catalog, orders, customers and payments, staff
 - [x] Factory screen: production queue without prices, steps in order, undo
-- [x] Customer website: configurator with live recolour, cart, server-priced orders, approvals
+- [x] Customer website: configurator with live recolour, cart, order requests, approvals
 - [x] Ledger-based accounts, cancellations with reversal, invoices and WhatsApp messages
 - [x] Offers and bundles with scheduled start and end
 - [ ] Push notifications (FCM)

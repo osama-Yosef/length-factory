@@ -13,7 +13,8 @@ import { useState } from 'react';
 import { ModelPreview } from '@/components/model-preview/ModelPreview';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { CatalogModel } from '@/lib/catalog';
+import type { CatalogModel } from '@/lib/catalog-shape';
+import { useLiveCatalog } from '@/lib/live-catalog';
 import { bundlePartsFromCents, fromPrice, offerHeadline } from '@/lib/offers-logic';
 
 import { BundleSelector } from './BundleSelector';
@@ -194,14 +195,20 @@ export function OfferCard({
 
 /** Live offers as a grid, plus the ones starting soon (they move up when they start). */
 export function OffersGrid({
-  offers,
-  models,
+  offers: builtOffers,
+  models: builtModels,
   now,
 }: {
   offers: Offer[];
   models: Record<string, CatalogModel>;
   now: number;
 }) {
+  // T139 — built offers first, then the live catalog.
+  const liveCatalog = useLiveCatalog();
+  const offers = liveCatalog?.offers ?? builtOffers;
+  const models = liveCatalog
+    ? Object.fromEntries(liveCatalog.models.map((m) => [m.id, m]))
+    : builtModels;
   const clientNow = useNowSecond();
   const t = clientNow ?? now;
   const live = offers

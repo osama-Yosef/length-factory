@@ -10,7 +10,6 @@ type Loaded = {
   clients: ReturnType<typeof import('./firebase').firebase>;
   auth: typeof import('firebase/auth');
   store: typeof import('firebase/firestore');
-  callFn: typeof import('./firebase').callFn;
 };
 
 let loading: Promise<Loaded> | undefined;
@@ -20,6 +19,6 @@ export function loadFirebase(): Promise<Loaded> {
     import('./firebase'),
     import('firebase/auth'),
     import('firebase/firestore'),
-  ]).then(([fb, auth, store]) => ({ clients: fb.firebase(), auth, store, callFn: fb.callFn }));
+  ]).then(([fb, auth, store]) => ({ clients: fb.firebase(), auth, store }));
   return loading;
 }

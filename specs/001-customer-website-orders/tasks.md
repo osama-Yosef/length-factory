@@ -617,6 +617,78 @@ description: "Tasks for 001-customer-website-orders"
 
 ---
 
+## Phase 11: التشغيل على الخطة المجانية (Spark)
+
+**Purpose**: نفس المزايا ونفس الحماية من غير Cloud Functions ولا App Hosting، فالتكلفة صفر. التعديلات في [spec.md](./spec.md) (تعديل 2026-12-12)، والمعمارية في [plan.md](./plan.md) (تحديث 2026-12-12)، والقرارات في research R15–R18.
+
+**القرارات**: Cloudflare Pages للموقع، وموافقة تلقائية من تطبيق المدير للعملاء الموثّقين، والجلسة 30 يوم من آخر دخول، و Cloudflare Worker لتوقيع الصور.
+
+**Independent Test**: الـ rules tests بتثبت إن العميل والعامل مايقدروش يكتبوا أي سعر أو رصيد، والـ e2e بتمشي كل سيناريوهات الـ quickstart على الـ emulators من غير Functions emulator.
+
+### التصميم والحساب المشترك
+
+- [X] T130 Write `contracts/client-writes.md` (replaces `contracts/callable-functions.md`, which gets a "superseded" note): for each former callable, who writes, which documents are in the one batched write, and what the rules check. Update the role matrix in `contracts/firestore-access.md` to match.
+  - **ملاحظة التنفيذ**: `contracts/client-writes.md` اتكتب (كل callable قديمة: مين بيكتب، والمستندات اللي في الـ batch، واللي الـ rules بتتأكد منه)، و `callable-functions.md` عليه ملاحظة إنه اتلغى.
+- [X] T131 [P] Shared pricing cases `fixtures/pricing-cases.json` (thickness prices, colour surcharges, discount and bundle offers, rounding, expired offers) run by Vitest against `packages/shared/src/pricing.ts` in `packages/shared/test/pricing-cases.test.ts`.
+  - **ملاحظة التنفيذ**: الحالات في `packages/shared/test/fixtures/pricing-cases.json` (مش `fixtures/` في الجذر)، وبيشغّلها `packages/shared/test/pricing.test.ts`.
+- [X] T132 [P] Complete `lib/features/catalog/domain/pricing.dart` (offers, bundles, line and order totals in cents) and run the same `fixtures/pricing-cases.json` in `test/features/catalog/pricing_cases_test.dart`.
+  - **ملاحظة التنفيذ**: `test/features/catalog/pricing_cases_test.dart` بيقرا نفس ملف الحالات، والنسخة Dart مطابقة للـ TS.
+
+### الـ Rules (الاختبارات الأول)
+
+- [X] T133 Rules tests in `functions/test/rules/` → moved to `tests/rules/` (Vitest + `@firebase/rules-unit-testing`), one block per write in T130:
+  - customer sign-up creates only `users/{uid}` with role `customer`, balance 0, `verified: false`;
+  - customer order: `awaiting_approval`, choices only, no price field, own uid, active account, open-orders limit for unverified customers through `users/{uid}.openOrders`;
+  - session: token older than 30 days (`auth_time`) or older than `sessions/{uid}.signedOutAt` is refused everywhere;
+  - worker: step fields only, in order, undo only the last step within 5 minutes by the same worker, paint → `ready` and the factory copy deleted in the same batch, never any read of `orders`;
+  - admin money writes: the balance after = before ± the ledger entry in the same batch (`getAfter`), the security event in the same batch, ledger entries never updated or deleted;
+  - `publicCatalog/current`, `publicConfig/delivery` and offers: admin only, offer fields validated.
+  - **ملاحظة التنفيذ**: الاختبارات في `tools/test/rules/` (`access.test.ts` و `spark.test.ts`)، 68 اختبار خضرا. الـ 30 يوم والخروج من كل الأجهزة بيتحسبوا في الموقع والتطبيق (`sessionVerdict`) و `signedOutAt` في `users/{uid}`، مش `sessions/`. وحد الطلبات المفتوحة اسمه `pendingOrders`.
+- [X] T134 Rewrite `firestore.rules` until every T133 test passes, and keep every older rules test green or update it with a note.
+  - **ملاحظة التنفيذ**: `firestore.rules` اتكتبت من جديد بـ `getAfter`/`existsAfter`، وكل الاختبارات القديمة خضرا.
+
+### تطبيق المدير وشاشة المصنع
+
+- [X] T135 Replace every `FunctionsClient` call in the admin app with repository batched writes (approve with the final price from T132 and the order number from `counters/orders`, reject, cancel, mark delivered, record payment, adjust balance, set customer active, set verified), each with its security event; tests with `fake_cloud_firestore` per use case.
+  - **ملاحظة التنفيذ**: `lib/core/services/operations_client.dart` بدل `functions_client.dart` (اتمسح)، ومعاه `order_pricing.dart` للسعر النهائي. الاختبارات بـ `fake_cloud_firestore` في `operations_client_test.dart`.
+- [X] T136 `AutoApprover` (FR-006b) in `lib/features/orders/domain/auto_approver.dart`: while an admin is signed in, approves orders of verified customers in a transaction (two devices → one wins); stops when the final total differs from the customer's estimate and leaves the order for the admin; tests.
+  - **ملاحظة التنفيذ**: شغال من `admin_shell.dart` طول ما المدير داخل. لو الإجمالي اتغير عن تقدير العميل بيرجع `PRICE_CHANGED` والطلب بيستنى المدير. الاختبارات في `auto_approver_test.dart`.
+- [X] T137 Write `publicCatalog/current` (published models + active offers, one document) and the `price_change` / `offer_change` events in the same batch as every model or offer save; validate offers in Dart before saving; tests.
+  - **ملاحظة التنفيذ**: `CatalogPublisher` بيبني `publicCatalog/current` ويكتب الحدث في نفس الـ batch مع كل حفظ موديل أو عرض.
+- [X] T138 Factory screen: advance, undo and worker note as batched writes on `productionOrders` + field-only updates on `orders` (no read), `publicConfig/delivery.openOrders` kept in step; update `production_screen_test.dart`.
+  - **ملاحظة التنفيذ**: الرش بيخلي `stage: 'done'` والنسخة بتفضل (عشان التراجع) لحد التسليم أو الإلغاء، وشاشة المصنع بتخفي `done`. `openOrders` بيتحدّث في `publicConfig/delivery`.
+
+### الموقع (نسخة ثابتة)
+
+- [X] T139 `site/next.config.ts` → `output: 'export'`; delete `src/proxy.ts`, `app/api/revalidate`, `apphosting.yaml`; catalog, offers and delivery from `publicCatalog/current` and `publicConfig/delivery` (build-time snapshot + live read); `/models/[slug]` built for every model at build time, new models served by one fallback page (`public/_redirects`).
+  - **ملاحظة التنفيذ**: الموديل الجديد بعد الـ build بيتعرض من `404.html` (`LateModelPage`) بدل `_redirects`، وصفحة الطلب بقت `/orders/view?id=`. ملاحظة: لينك `/privacy` في الـ footer بيرجع 404 من قبل المرحلة دي.
+- [X] T140 Sign-up with Firebase Auth from the browser + `users/{uid}` create; sign out everywhere through `sessions/{uid}.signedOutAt`; sign out at 30 days from `auth_time`; suspended account page.
+  - **ملاحظة التنفيذ**: الخروج من كل الأجهزة بقى `users/{uid}.signedOutAt` (مافيش `sessions/`). التسجيل بيفحص كلمة المرور بـ HIBP (k-anonymity). لما الـ profile بيظهر من الكتابة المحلية قبل ما يوصل للسيرفر، السلة بتعيد الاستماع لحد 3 مرات.
+- [X] T141 Order placement as one batch (order + `users/{uid}.openOrders` + empty cart), order id = idempotency key; "estimated price" wording on cart, checkout and order pages; order page shows the final price once approved.
+  - **ملاحظة التنفيذ**: الحد في `users/{uid}.pendingOrders`. اتجرب في المتصفح على النسخة الثابتة والـ emulator: الطلب `awaiting_approval`، و `pendingOrders: 1`، والسلة اتمسحت.
+- [X] T142 Security headers in `site/public/_headers` and a per-page hash CSP from `site/scripts/csp-hashes.mjs` run after `next build`; App Check with reCAPTCHA v3 on the site and Flutter web.
+  - **ملاحظة التنفيذ**: `site/scripts/csp-hashes.mjs` بيحط CSP بالـ hashes في كل صفحة، وسطر CSP واحد في `_headers` (ومايتكررش لو اتشغل مرتين). القراءة REST للكتالوج بتبعت توكن App Check: في المتصفح من الـ SDK، ووقت الـ build من `APP_CHECK_DEBUG_TOKEN`.
+
+### توقيع الصور
+
+- [X] T143 [P] Cloudflare Worker `workers/upload-signature/` (TypeScript, `wrangler`): verifies the Firebase ID token with Google's public keys, checks `users/{uid}.role == 'admin'` through Firestore REST with the same token, signs one folder + random `public_id`; secret via `wrangler secret`; Vitest tests; the admin app calls it instead of `getUploadSignature`.
+  - **ملاحظة التنفيذ**: `workers/upload-signature/`: `jose` للتوكن، وقراءة `users/{uid}` بنفس التوكن (الـ rules بتحكم)، والـ CORS لدومين شاشة التصنيع بس. 4 اختبارات خضرا، و `wrangler deploy --dry-run` بيبني.
+
+### التنضيف والتشغيل
+
+- [X] T144 Remove `functions/src/callables`, `triggers`, `scheduled` and the Functions emulator from `firebase.json`; move `migrate-v2` and `seed-emulator` to `tools/` (Admin SDK from the owner's machine); update root scripts and README.
+  - **ملاحظة التنفيذ**: `functions/` اتشال، و `tools/` فيه الـ rules tests والـ seed والترحيل والاستيراد. الترحيل بقى يكتب `publicConfig/delivery` و `publicCatalog/current` (`tools/src/lib/public-catalog.ts`، والـ seed بيستخدمه برضه). اتشالت الـ TTL بتاعة `idempotency` و `rateLimits` من `firestore.indexes.json`، واتحدّث الـ README.
+- [X] T145 Update the e2e suite (`site/tests/e2e/`) for the new flow: estimated price, admin approval through a test helper that runs the same batch as the app, verified customer auto-approval, session expiry; all quickstart scenarios pass.
+  - **ملاحظة التنفيذ**: `tests/e2e/client-ops.ts` بيبعت نفس كتابات التطبيق والموقع بالـ client SDK كمستخدمين الـ seed، فالـ rules الحقيقية هي اللي بتحكم. 22 اختبار خضرا. الموافقة التلقائية وانتهاء الجلسة متغطيين بـ unit tests (`auto_approver_test.dart` و `session.test.ts`) مش e2e.
+- [X] T146 Security review of the new rules, site and Worker; `npm audit`; headers checked locally; Lighthouse run.
+  - **ملاحظة التنفيذ**: `npm audit --omit=dev`: صفر ثغرات. الـ headers اتراجعت في `site/out/_headers`. Lighthouse على النسخة الثابتة: Accessibility 100، و LCP بين 0.77 و 0.96 ثانية، و CLS ≤ 0.042، بس Performance بين 72 و 79 بسبب الـ TBT (1.1–1.9 ثانية بإبطاء CPU 4× والـ emulators شغالة). جربت أأجّل تحميل Firebase لوقت الـ idle، ومافرقش في القياس، فرجعته. **المرجع هو PageSpeed على الموقع المنشور** (deploy.md، جزء 8).
+- [X] T147 Rewrite `docs/deploy.md` and `docs/security-setup.md` for Spark + Cloudflare (no Blaze): App Check reCAPTCHA v3, Firestore rules deploy, Cloudflare Pages from `main`, Worker deploy and secret, domain, factory web on Firebase Hosting; T126/T127 point to it. Update `quickstart.md`.
+  - **ملاحظة التنفيذ**: `docs/security-setup.md` و `docs/deploy.md` اتكتبوا من جديد لـ Spark + Cloudflare، ومعاهم `quickstart.md`. النسخة الاحتياطية بـ `gcloud firestore export` محتاجة Blaze، والبديل مكتوب.
+
+**Checkpoint**: مفيش أي Cloud Function، وكل الاختبارات خضرا، والنشر كله على خطط مجانية.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

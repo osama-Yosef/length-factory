@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get_it/get_it.dart';
@@ -55,7 +54,9 @@ import '../../features/catalog/presentation/cubit/admin_models_cubit.dart';
 import '../../features/catalog/presentation/cubit/model_actions_cubit.dart';
 import '../network/dio_client.dart';
 import '../services/orders_seen_store.dart';
-import '../services/functions_client.dart';
+import '../../features/catalog/data/catalog_publisher.dart';
+import '../../features/orders/domain/auto_approver.dart';
+import '../services/operations_client.dart';
 import '../services/image_upload_service.dart';
 
 /// Global service locator.
@@ -71,19 +72,17 @@ Future<void> initDependencies() async {
   sl
     ..registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance)
     ..registerLazySingleton<FirebaseFirestore>(() => FirebaseFirestore.instance)
-    ..registerLazySingleton<FirebaseFunctions>(
-      () => FirebaseFunctions.instanceFor(region: FunctionsClient.region),
-    )
     ..registerLazySingleton<Dio>(DioClient.create)
     ..registerLazySingleton<Uuid>(() => const Uuid());
 
   // ───────────── Core services ─────────────
   sl
-    ..registerLazySingleton<FunctionsClient>(() => FunctionsClient(sl()))
+    ..registerLazySingleton<OperationsClient>(() => OperationsClient(sl(), sl(), dio: sl()))
     ..registerLazySingleton<ImageUploadService>(() => CloudinaryImageUploadService(sl()))
     ..registerLazySingleton(() => SignedImageUploader(sl(), sl()))
     ..registerLazySingleton<InvoicePdfService>(InvoicePdfService.new)
-    ..registerLazySingleton<OrdersSeenStore>(OrdersSeenStore.new);
+    ..registerLazySingleton<OrdersSeenStore>(OrdersSeenStore.new)
+    ..registerLazySingleton(() => AutoApprover(sl(), sl()));
 
   // ───────────── Data sources ─────────────
   sl
@@ -98,7 +97,8 @@ Future<void> initDependencies() async {
     ..registerLazySingleton<ProductRepository>(() => ProductRepositoryImpl(sl()))
     ..registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(sl()))
     ..registerLazySingleton<AccountsRepository>(() => AccountsRepositoryImpl(sl(), sl()))
-    ..registerLazySingleton(() => CatalogRemoteDataSource(sl()))
+    ..registerLazySingleton(() => CatalogPublisher(sl(), sl()))
+    ..registerLazySingleton(() => CatalogRemoteDataSource(sl(), sl()))
     ..registerLazySingleton<CatalogRepository>(() => CatalogRepositoryImpl(sl()));
 
   // ───────────── Use cases ─────────────
@@ -146,7 +146,7 @@ Future<void> initDependencies() async {
     // dashboard
     ..registerLazySingleton(() => WatchDashboardStatsUseCase(sl(), sl(), sl()))
     ..registerLazySingleton(() => ProductionStatsSource(sl()))
-    ..registerLazySingleton(() => OffersRemoteDataSource(sl()))
+    ..registerLazySingleton(() => OffersRemoteDataSource(sl(), sl()))
     ..registerLazySingleton<OffersRepository>(() => OffersRepositoryImpl(sl()))
     ..registerLazySingleton(() => WatchOffersUseCase(sl()))
     ..registerLazySingleton(() => SaveOfferUseCase(sl()))

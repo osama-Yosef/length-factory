@@ -5,15 +5,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import {
-  callable,
-  db,
-  eventually,
-  idTokenFor,
-  Timestamp,
-  uniqueEmail,
-  uniquePhone,
-} from './emulator';
+import { approveOrder, signInAs } from './client-ops';
+import { db, eventually, publishCatalog, Timestamp, uniqueEmail, uniquePhone } from './emulator';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -126,8 +119,9 @@ test.describe('signed in', () => {
     page,
   }) => {
     await page.goto('/cart');
-    await page.getByRole('button', { name: 'أكّد الطلب' }).click();
-    await expect(page.getByText('طلبك وصل، وبانتظار موافقة المصنع')).toBeVisible({
+    await expect(page.getByText('الإجمالي التقديري').first()).toBeVisible();
+    await page.getByRole('button', { name: 'ابعت الطلب' }).click();
+    await expect(page.getByText('طلبك وصل للمصنع')).toBeVisible({
       timeout: 30_000,
     });
 
@@ -138,20 +132,27 @@ test.describe('signed in', () => {
     expect(order.data().status).toBe('awaiting_approval');
     expect((await db.doc(`productionOrders/${order.id}`).get()).exists).toBe(false);
     expect((await db.doc(`users/${customerUid}`).get()).data()?.balanceCents ?? 0).toBe(0);
+    expect((await db.doc(`users/${customerUid}`).get()).data()?.pendingOrders).toBe(1);
+    expect((await db.doc(`carts/${customerUid}`).get()).exists).toBe(false);
   });
 
   test('7 · the admin approves: in the factory, charged and verified within 5 s', async () => {
     const order = (await db.collection('orders').where('customerId', '==', customerUid).get())
       .docs[0]!;
-    await callable('approveOrder', { orderId: order.id }, await idTokenFor('admin'));
+    const admin = await signInAs('admin');
+    await approveOrder(admin, order.id);
+    await admin.close();
 
     await eventually(
       async () => (await db.doc(`productionOrders/${order.id}`).get()).exists,
       5_000,
     );
     const user = (await db.doc(`users/${customerUid}`).get()).data()!;
-    expect(user.balanceCents).toBe(order.data().totalCents);
+    const approved = (await db.doc(`orders/${order.id}`).get()).data()!;
+    expect(user.balanceCents).toBe(approved.totalCents);
     expect(user.verified).toBe(true);
+    expect(user.pendingOrders).toBe(0);
+    expect(approved.orderNumber).toMatch(/^LF-\d+$/);
   });
 
   test('15 · an offer shows on /offers, disappears when it ends, and the cart says so', async ({
@@ -172,23 +173,11 @@ test.describe('signed in', () => {
       isActive: true,
     });
     try {
-      // onOfferWrite logs the change and refreshes the site's `offers` cache (as when the admin saves).
-      await eventually(
-        async () =>
-          (
-            await db.collection('securityEvents').where('type', '==', 'offer_change').get()
-          ).docs.some((d) => d.data().details?.offerId === ref.id),
-        10_000,
-      );
-      await expect
-        .poll(
-          async () => {
-            await page.goto('/offers');
-            return page.getByRole('heading', { name: title }).count();
-          },
-          { timeout: 15_000 },
-        )
-        .toBe(1);
+      // The admin app republishes the website catalog with every offer save.
+      await publishCatalog();
+      // The page is static: the new offer appears when the live catalog read lands.
+      await page.goto('/offers');
+      await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
 
       // Put the discounted model in the cart while the offer runs.
       await page.goto('/models/tolo-saqet');
@@ -204,6 +193,7 @@ test.describe('signed in', () => {
       await expect(page.getByRole('status').filter({ hasText: title })).toContainText('خلص');
     } finally {
       await ref.delete();
+      await publishCatalog();
     }
   });
 

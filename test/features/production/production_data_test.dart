@@ -31,6 +31,9 @@ void main() {
           'cutBy': {'uid': 'w1', 'name': 'حسن'},
         }));
 
+    // Painted, waiting for delivery: not on the factory screen any more.
+    await db.doc('productionOrders/done').set({..._doc('LF-1000', DateTime(2026, 12, 10, 7)), 'stage': 'done'});
+
     final snap = await ProductionRemoteDataSource(db).watchQueue().first;
 
     expect(snap.orders.map((o) => o.orderNumber), ['LF-1001', 'LF-1002']);

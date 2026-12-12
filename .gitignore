@@ -105,10 +105,10 @@ coverage/
 # ── Screenshots (add your real ones and remove this line) ─────────────────────
 # docs/screenshots/
 
-# ── Node / TypeScript (web, functions, packages) ───────────────────────────────
+# ── Node / TypeScript (site, tools, workers, packages) ───────────────────────────────
 node_modules/
 packages/*/dist/
-functions/lib/
+tools/lib/
 site/.next/
 site/out/
 *.tsbuildinfo
@@ -124,7 +124,11 @@ migration-report.json
 service-account*.json
 
 # Firebase Functions local secrets
-functions/.secret.local
+tools/.secret.local
+tools/.env.local
+workers/**/.dev.vars
+workers/**/.wrangler/
+site/out/
 
 # Local Claude Code tooling (machine-specific paths)
 .claude/

@@ -9,7 +9,7 @@ import '../../features/catalog/domain/entities/catalog_entities.dart';
 import '../errors/exceptions.dart';
 import '../errors/failures.dart';
 import '../network/dio_client.dart';
-import 'functions_client.dart';
+import 'operations_client.dart';
 
 /// Abstraction so data sources don't depend on a concrete image host.
 abstract class ImageUploadService {
@@ -69,7 +69,7 @@ typedef ImageSize = ({int width, int height});
 /// callable (admin only). The app never holds the Cloudinary secret, and it can only
 /// upload into the folder and public id the server chose.
 class SignedImageUploader {
-  final FunctionsClient _functions;
+  final OperationsClient _functions;
   final Dio _dio;
   final Future<ImageSize> Function(String filePath) _readSize;
 

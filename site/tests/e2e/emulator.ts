@@ -29,11 +29,13 @@ const accounts: SeedAccount[] = JSON.parse(
   readFileSync(resolve(__dirname, '../../../emulator-seed/accounts.json'), 'utf8'),
 );
 
-/** A seed account's uid and ID token (its password is read from the seed file, never logged). */
+/** A seed account (its password is read from the seed file, never logged). */
+export const seedAccount = (role: 'admin' | 'worker' | 'customer', verified?: boolean): SeedAccount =>
+  accounts.find((x) => x.role === role && (verified === undefined || x.verified === verified))!;
+
+/** A seed account's uid and ID token. */
 export async function signInSeed(role: 'admin' | 'worker' | 'customer', verified?: boolean) {
-  const a = accounts.find(
-    (x) => x.role === role && (verified === undefined || x.verified === verified),
-  )!;
+  const a = seedAccount(role, verified);
   const r = await fetch(
     'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake',
     {
@@ -47,18 +49,25 @@ export async function signInSeed(role: 'admin' | 'worker' | 'customer', verified
 
 export const idTokenFor = async (role: 'admin' | 'worker') => (await signInSeed(role)).idToken;
 
-/** Calls a callable on the functions emulator, as the app would. */
-export async function callable<T>(name: string, data: unknown, idToken: string): Promise<T> {
-  const r = (await fetch(`http://127.0.0.1:5001/${PROJECT}/europe-west1/${name}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${idToken}` },
-    body: JSON.stringify({ data }),
-  }).then((x) => x.json())) as {
-    result?: T;
-    error?: { message: string; details?: { reason?: string } };
-  };
-  if (r.error) throw new Error(`${name}: ${r.error.details?.reason ?? r.error.message}`);
-  return r.result as T;
+/**
+ * publicCatalog/current rebuilt from the collections, as the admin app's CatalogPublisher
+ * does on every save (the website reads only this document).
+ */
+export async function publishCatalog(): Promise<void> {
+  const plain = (id: string, d: Record<string, unknown>) =>
+    Object.fromEntries([
+      ['id', id],
+      ...Object.entries(d)
+        .filter(([k]) => !['createdAt', 'updatedAt', 'invalidReason'].includes(k))
+        .map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v]),
+    ]);
+  const models = await db.collection('models').where('status', '==', 'published').get();
+  const offers = await db.collection('offers').where('isActive', '==', true).get();
+  await db.doc('publicCatalog/current').set({
+    models: models.docs.map((d) => plain(d.id, d.data())),
+    offers: offers.docs.map((d) => plain(d.id, d.data())).filter((o) => Number(o.endsAt) > Date.now()),
+    updatedAt: Timestamp.now(),
+  });
 }
 
 export const uniqueEmail = () => `e2e-${randomUUID().slice(0, 8)}@example.test`;

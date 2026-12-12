@@ -1,5 +1,7 @@
 # Contract: Cloud Functions (Callable + Triggers)
 
+> **Superseded 2026-12-12** by [client-writes.md](./client-writes.md) (Spark plan: no Cloud Functions). Kept for history.
+
 **Region**: `europe-west1`. **Runtime**: Node.js 22، 2nd gen.
 
 ## الإعدادات المشتركة لكل Callable

@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/errors/error_mapper.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/services/functions_client.dart';
+import '../../../../core/services/operations_client.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../domain/entities/ledger_entry_entity.dart';
 import '../../domain/entities/payment_entity.dart';
@@ -11,7 +11,7 @@ import '../datasources/accounts_remote_data_source.dart';
 
 class AccountsRepositoryImpl implements AccountsRepository {
   final AccountsRemoteDataSource _remote;
-  final FunctionsClient _functions;
+  final OperationsClient _functions;
 
   AccountsRepositoryImpl(this._remote, this._functions);
 

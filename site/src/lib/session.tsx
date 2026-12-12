@@ -6,12 +6,11 @@
  *  - `users/{uid}` is followed live: if the factory suspends the account (FR-031) the
  *    customer is signed out at once, on every open tab.
  *  - `useRequireCustomer()` guards the customer pages. Firebase keeps the session in the
- *    browser (not in a cookie), so the proxy cannot see it; the guard runs here, and the
- *    data itself is protected by firestore.rules either way.
- *  - T092 — 30-day inactivity limit (FR-003): `sessions/{uid}.lastSeenAt` is written at
- *    most once a day; a visit after 30 idle days signs out. Each visit also refreshes the
- *    token once, so "sign out everywhere" (FR-004) takes effect at the next page load
- *    instead of up to an hour later.
+ *    browser (not in a cookie) and the site is static, so the guard runs here; the data
+ *    itself is protected by firestore.rules either way.
+ *  - T138 — 30-day limit (FR-003, Spark plan): a session ends 30 days after the last
+ *    sign-in (`auth_time`). "Sign out everywhere" (FR-004) writes `users/{uid}.signedOutAt`;
+ *    every open tab sees it in the profile snapshot and signs out (`sessionVerdict`).
  */
 import type { User } from 'firebase/auth';
 import { usePathname, useRouter } from 'next/navigation';
@@ -39,58 +38,48 @@ export type Session =
 
 export type SignOutReason = 'suspended' | 'expired';
 
-export const INACTIVITY_LIMIT_MS = 30 * 24 * 60 * 60 * 1000;
-export const HEARTBEAT_EVERY_MS = 24 * 60 * 60 * 1000;
+/** T140 — a customer signs in again 30 days after the last sign-in (rules check the same). */
+export const SESSION_LIMIT_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** What to do with `sessions/{uid}` on a visit (pure, unit-tested). */
-export function heartbeatAction(
-  lastSeenAtMs: number | null,
+/**
+ * Whether this sign-in may continue (pure, unit-tested). The rules refuse the same tokens,
+ * so this only makes the browser notice first and show a clear message:
+ *  - 'expired': signed in more than 30 days ago;
+ *  - 'revoked': "خروج من كل الأجهزة" was used after this sign-in.
+ */
+export function sessionVerdict(
+  authTimeMs: number,
+  signedOutAtMs: number | null,
   nowMs: number,
-): 'expire' | 'write' | 'none' {
-  if (lastSeenAtMs === null) return 'write';
-  if (nowMs - lastSeenAtMs > INACTIVITY_LIMIT_MS) return 'expire';
-  return nowMs - lastSeenAtMs >= HEARTBEAT_EVERY_MS ? 'write' : 'none';
+): 'ok' | 'expired' | 'revoked' {
+  if (signedOutAtMs !== null && authTimeMs <= signedOutAtMs) return 'revoked';
+  if (nowMs - authTimeMs > SESSION_LIMIT_MS) return 'expired';
+  return 'ok';
+}
+
+/** Sign-in time of the current token (`auth_time`), in ms. */
+async function authTimeOf(user: User): Promise<number | null> {
+  try {
+    const t = await user.getIdTokenResult();
+    const ms = Date.parse(t.authTime);
+    return Number.isFinite(ms) ? ms : null;
+  } catch {
+    return null; // offline: decide on the next visit
+  }
 }
 
 /**
- * Checks the inactivity limit and refreshes the heartbeat. Returns false when the session
- * must end (idle > 30 days, or tokens revoked by "sign out everywhere").
+ * "خروج من كل الأجهزة": stamps `users/{uid}.signedOutAt`. From then on the rules refuse
+ * every token issued before it, on every device, and each device signs out on its next read.
  */
-async function checkSession(user: User): Promise<boolean> {
-  const {
-    clients: { db },
-    store: { doc, getDoc, setDoc, serverTimestamp, Timestamp },
-  } = await loadFirebase();
-  try {
-    // Fails with auth/user-token-expired once the refresh token was revoked.
-    await user.getIdToken(true);
-  } catch (err) {
-    const code = (err as { code?: string }).code ?? '';
-    if (
-      code === 'auth/user-token-expired' ||
-      code === 'auth/user-disabled' ||
-      code === 'auth/invalid-refresh-token'
-    )
-      return false;
-    return true; // offline: keep the session, try again next visit
-  }
-  try {
-    const ref = doc(db, 'sessions', user.uid);
-    const snap = await getDoc(ref);
-    const last = snap.data()?.lastSeenAt;
-    const action = heartbeatAction(last instanceof Timestamp ? last.toMillis() : null, Date.now());
-    if (action === 'expire') return false;
-    if (action === 'write') await setDoc(ref, { lastSeenAt: serverTimestamp() });
-  } catch {
-    // Heartbeat problems never lock the customer out.
-  }
-  return true;
-}
-
-/** "خروج من كل الأجهزة": revokes every device on the server, then signs out here. */
 export async function signOutEverywhere(): Promise<void> {
-  const { clients, auth, callFn } = await loadFirebase();
-  await callFn<object, { ok: true }>('signOutEverywhere', {});
+  const { clients, auth, store } = await loadFirebase();
+  const user = clients.auth.currentUser;
+  if (user) {
+    await store.updateDoc(store.doc(clients.db, 'users', user.uid), {
+      signedOutAt: store.serverTimestamp(),
+    });
+  }
   await auth.signOut(clients.auth);
 }
 
@@ -119,20 +108,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         setSession({ status: 'signed-in', user, profile: null });
-        void checkSession(user).then((ok) => {
-          if (ok || auth.currentUser?.uid !== user.uid) return;
-          setSession({ status: 'signed-out', reason: 'expired' });
+        const end = (reason: SignOutReason) => {
+          if (auth.currentUser?.uid !== user.uid) return;
+          setSession({ status: 'signed-out', reason });
           void signOut(auth);
-        });
+        };
+        const authTime = authTimeOf(user);
         stopProfile = onSnapshot(
           doc(db, 'users', user.uid),
           (snap) => {
-            const profile = snap.exists() ? (snap.data() as CustomerProfile) : null;
-            if (profile && profile.isActive === false) {
-              setSession({ status: 'signed-out', reason: 'suspended' });
-              void signOut(auth);
-              return;
-            }
+            const data = snap.data();
+            const profile = snap.exists() ? (data as CustomerProfile) : null;
+            if (profile && profile.isActive === false) return end('suspended');
+            const signedOutAt = data?.signedOutAt;
+            void authTime.then((t) => {
+              if (t === null) return;
+              const verdict = sessionVerdict(
+                t,
+                signedOutAt && typeof signedOutAt.toMillis === 'function' ? signedOutAt.toMillis() : null,
+                Date.now(),
+              );
+              if (verdict !== 'ok') end('expired');
+            });
             setSession({ status: 'signed-in', user, profile });
           },
           // Rules deny reads once the account is disabled or deleted: treat as signed out.

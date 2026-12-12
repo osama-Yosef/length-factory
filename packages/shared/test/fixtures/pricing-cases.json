@@ -6,140 +6,564 @@
       "id": "m1",
       "name": "طوله ساقط",
       "thicknesses": [
-        { "id": "t10", "label": "1 مم", "valueMm": 1, "priceCents": 10000, "isActive": true },
-        { "id": "t15", "label": "1.5 مم", "valueMm": 1.5, "priceCents": 12500, "isActive": true },
-        { "id": "t20", "label": "2 مم", "valueMm": 2, "priceCents": 15000, "isActive": true },
-        { "id": "t25", "label": "2.5 مم", "valueMm": 2.5, "priceCents": 17000, "isActive": false }
+        {
+          "id": "t10",
+          "label": "1 مم",
+          "valueMm": 1,
+          "priceCents": 10000,
+          "isActive": true
+        },
+        {
+          "id": "t15",
+          "label": "1.5 مم",
+          "valueMm": 1.5,
+          "priceCents": 12500,
+          "isActive": true
+        },
+        {
+          "id": "t20",
+          "label": "2 مم",
+          "valueMm": 2,
+          "priceCents": 15000,
+          "isActive": true
+        },
+        {
+          "id": "t25",
+          "label": "2.5 مم",
+          "valueMm": 2.5,
+          "priceCents": 17000,
+          "isActive": false
+        }
       ],
       "bodyColors": [
-        { "id": "b-black", "name": "أسود", "hex": "#111111", "surchargeCents": 0, "isActive": true },
-        { "id": "b-red", "name": "أحمر", "hex": "#B91C1C", "surchargeCents": 0, "isActive": true },
-        { "id": "b-gold", "name": "دهبي", "hex": "#C9A227", "surchargeCents": 1500, "isActive": true }
+        {
+          "id": "b-black",
+          "name": "أسود",
+          "hex": "#111111",
+          "surchargeCents": 0,
+          "isActive": true
+        },
+        {
+          "id": "b-red",
+          "name": "أحمر",
+          "hex": "#B91C1C",
+          "surchargeCents": 0,
+          "isActive": true
+        },
+        {
+          "id": "b-gold",
+          "name": "دهبي",
+          "hex": "#C9A227",
+          "surchargeCents": 1500,
+          "isActive": true
+        }
       ],
       "accessoryColors": [
-        { "id": "a-silver", "name": "فضي", "hex": "#C0C0C0", "surchargeCents": 0, "isActive": true },
-        { "id": "a-black", "name": "أسود", "hex": "#111111", "surchargeCents": 0, "isActive": true },
-        { "id": "a-gold", "name": "دهبي", "hex": "#C9A227", "surchargeCents": 2000, "isActive": true }
+        {
+          "id": "a-silver",
+          "name": "فضي",
+          "hex": "#C0C0C0",
+          "surchargeCents": 0,
+          "isActive": true
+        },
+        {
+          "id": "a-black",
+          "name": "أسود",
+          "hex": "#111111",
+          "surchargeCents": 0,
+          "isActive": true
+        },
+        {
+          "id": "a-gold",
+          "name": "دهبي",
+          "hex": "#C9A227",
+          "surchargeCents": 2000,
+          "isActive": true
+        }
       ]
     },
     "m2": {
       "id": "m2",
       "name": "مكواة مدوّرة",
       "thicknesses": [
-        { "id": "t10", "label": "1 مم", "valueMm": 1, "priceCents": 8000, "isActive": true }
+        {
+          "id": "t10",
+          "label": "1 مم",
+          "valueMm": 1,
+          "priceCents": 8000,
+          "isActive": true
+        }
       ],
       "bodyColors": [
-        { "id": "b-white", "name": "أبيض", "hex": "#F5F5F5", "surchargeCents": 0, "isActive": true }
+        {
+          "id": "b-white",
+          "name": "أبيض",
+          "hex": "#F5F5F5",
+          "surchargeCents": 0,
+          "isActive": true
+        }
       ],
       "accessoryColors": [
-        { "id": "a-white", "name": "أبيض", "hex": "#F5F5F5", "surchargeCents": 0, "isActive": true },
-        { "id": "a-chrome", "name": "كروم", "hex": "#D9DEE3", "surchargeCents": 1000, "isActive": true }
+        {
+          "id": "a-white",
+          "name": "أبيض",
+          "hex": "#F5F5F5",
+          "surchargeCents": 0,
+          "isActive": true
+        },
+        {
+          "id": "a-chrome",
+          "name": "كروم",
+          "hex": "#D9DEE3",
+          "surchargeCents": 1000,
+          "isActive": true
+        }
       ]
     }
   },
   "offers": {
-    "off-pct-m1": { "id": "off-pct-m1", "kind": "discount", "title": "خصم 10%", "modelIds": ["m1"], "discountType": "percent", "value": 10, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "off-amt-m1": { "id": "off-amt-m1", "kind": "discount", "title": "خصم 30 جنيه", "modelIds": ["m1"], "discountType": "amount", "value": 3000, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "off-pct-m2": { "id": "off-pct-m2", "kind": "discount", "title": "خصم 10%", "modelIds": ["m2"], "discountType": "percent", "value": 10, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "off-pct-cap": { "id": "off-pct-cap", "kind": "discount", "title": "خصم كبير", "modelIds": ["m2"], "discountType": "percent", "value": 95, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "off-expired": { "id": "off-expired", "kind": "discount", "title": "عرض منتهي", "modelIds": ["m2"], "discountType": "percent", "value": 50, "startsAt": "2026-11-01T00:00:00Z", "endsAt": "2026-12-01T00:00:00Z", "isActive": true },
-    "off-disabled": { "id": "off-disabled", "kind": "discount", "title": "عرض موقوف", "modelIds": ["m2"], "discountType": "percent", "value": 50, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": false },
-    "bundle-a": { "id": "bundle-a", "kind": "bundle", "title": "باكدج التوفير", "items": [ { "modelId": "m1", "quantity": 2 }, { "modelId": "m2", "quantity": 1 } ], "bundlePriceCents": 25000, "allowSurcharges": true, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "bundle-b": { "id": "bundle-b", "kind": "bundle", "title": "باكدج شامل", "items": [ { "modelId": "m1", "quantity": 2 }, { "modelId": "m2", "quantity": 1 } ], "bundlePriceCents": 25000, "allowSurcharges": false, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2026-12-31T00:00:00Z", "isActive": true },
-    "bundle-expired": { "id": "bundle-expired", "kind": "bundle", "title": "باكدج منتهي", "items": [ { "modelId": "m1", "quantity": 2 }, { "modelId": "m2", "quantity": 1 } ], "bundlePriceCents": 25000, "allowSurcharges": true, "startsAt": "2026-11-01T00:00:00Z", "endsAt": "2026-12-01T00:00:00Z", "isActive": true }
+    "off-pct-m1": {
+      "id": "off-pct-m1",
+      "kind": "discount",
+      "title": "خصم 10%",
+      "modelIds": [
+        "m1"
+      ],
+      "discountType": "percent",
+      "value": 10,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "off-amt-m1": {
+      "id": "off-amt-m1",
+      "kind": "discount",
+      "title": "خصم 30 جنيه",
+      "modelIds": [
+        "m1"
+      ],
+      "discountType": "amount",
+      "value": 3000,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "off-pct-m2": {
+      "id": "off-pct-m2",
+      "kind": "discount",
+      "title": "خصم 10%",
+      "modelIds": [
+        "m2"
+      ],
+      "discountType": "percent",
+      "value": 10,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "off-pct-cap": {
+      "id": "off-pct-cap",
+      "kind": "discount",
+      "title": "خصم كبير",
+      "modelIds": [
+        "m2"
+      ],
+      "discountType": "percent",
+      "value": 95,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "off-expired": {
+      "id": "off-expired",
+      "kind": "discount",
+      "title": "عرض منتهي",
+      "modelIds": [
+        "m2"
+      ],
+      "discountType": "percent",
+      "value": 50,
+      "startsAt": "2026-11-01T00:00:00Z",
+      "endsAt": "2026-12-01T00:00:00Z",
+      "isActive": true
+    },
+    "off-disabled": {
+      "id": "off-disabled",
+      "kind": "discount",
+      "title": "عرض موقوف",
+      "modelIds": [
+        "m2"
+      ],
+      "discountType": "percent",
+      "value": 50,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": false
+    },
+    "bundle-a": {
+      "id": "bundle-a",
+      "kind": "bundle",
+      "title": "باكدج التوفير",
+      "items": [
+        {
+          "modelId": "m1",
+          "quantity": 2
+        },
+        {
+          "modelId": "m2",
+          "quantity": 1
+        }
+      ],
+      "bundlePriceCents": 25000,
+      "allowSurcharges": true,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "bundle-b": {
+      "id": "bundle-b",
+      "kind": "bundle",
+      "title": "باكدج شامل",
+      "items": [
+        {
+          "modelId": "m1",
+          "quantity": 2
+        },
+        {
+          "modelId": "m2",
+          "quantity": 1
+        }
+      ],
+      "bundlePriceCents": 25000,
+      "allowSurcharges": false,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "bundle-expired": {
+      "id": "bundle-expired",
+      "kind": "bundle",
+      "title": "باكدج منتهي",
+      "items": [
+        {
+          "modelId": "m1",
+          "quantity": 2
+        },
+        {
+          "modelId": "m2",
+          "quantity": 1
+        }
+      ],
+      "bundlePriceCents": 25000,
+      "allowSurcharges": true,
+      "startsAt": "2026-11-01T00:00:00Z",
+      "endsAt": "2026-12-01T00:00:00Z",
+      "isActive": true
+    },
+    "off-amt-huge-m2": {
+      "id": "off-amt-huge-m2",
+      "kind": "discount",
+      "title": "خصم 200 جنيه",
+      "modelIds": [
+        "m2"
+      ],
+      "discountType": "amount",
+      "value": 20000,
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    },
+    "off-future-m1": {
+      "id": "off-future-m1",
+      "kind": "discount",
+      "title": "خصم جاي",
+      "modelIds": [
+        "m1"
+      ],
+      "discountType": "percent",
+      "value": 20,
+      "startsAt": "2026-12-20T00:00:00Z",
+      "endsAt": "2026-12-31T00:00:00Z",
+      "isActive": true
+    }
   },
   "cases": [
     {
       "name": "thickness only: unit price is the thickness price",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t15", "bodyColorId": "b-black", "accessoryColorId": "a-silver", "quantity": 2 },
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t15",
+        "bodyColorId": "b-black",
+        "accessoryColorId": "a-silver",
+        "quantity": 2
+      },
       "offerIds": [],
-      "expected": { "unitPriceCents": 12500, "subtotalCents": 25000, "discountCents": 0, "lineTotalCents": 25000, "offerId": null }
+      "expected": {
+        "unitPriceCents": 12500,
+        "subtotalCents": 25000,
+        "discountCents": 0,
+        "lineTotalCents": 25000,
+        "offerId": null
+      }
     },
     {
       "name": "body color surcharge is added",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t20", "bodyColorId": "b-gold", "accessoryColorId": "a-silver", "quantity": 1 },
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t20",
+        "bodyColorId": "b-gold",
+        "accessoryColorId": "a-silver",
+        "quantity": 1
+      },
       "offerIds": [],
-      "expected": { "unitPriceCents": 16500, "subtotalCents": 16500, "discountCents": 0, "lineTotalCents": 16500, "offerId": null }
+      "expected": {
+        "unitPriceCents": 16500,
+        "subtotalCents": 16500,
+        "discountCents": 0,
+        "lineTotalCents": 16500,
+        "offerId": null
+      }
     },
     {
       "name": "both color surcharges are added",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t20", "bodyColorId": "b-gold", "accessoryColorId": "a-gold", "quantity": 3 },
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t20",
+        "bodyColorId": "b-gold",
+        "accessoryColorId": "a-gold",
+        "quantity": 3
+      },
       "offerIds": [],
-      "expected": { "unitPriceCents": 18500, "subtotalCents": 55500, "discountCents": 0, "lineTotalCents": 55500, "offerId": null }
+      "expected": {
+        "unitPriceCents": 18500,
+        "subtotalCents": 55500,
+        "discountCents": 0,
+        "lineTotalCents": 55500,
+        "offerId": null
+      }
     },
     {
       "name": "percent discount applies per unit",
-      "line": { "kind": "model", "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-chrome", "quantity": 2 },
-      "offerIds": ["off-pct-m2"],
-      "expected": { "unitPriceCents": 9000, "subtotalCents": 18000, "discountCents": 1800, "lineTotalCents": 16200, "offerId": "off-pct-m2" }
+      "line": {
+        "kind": "model",
+        "modelId": "m2",
+        "thicknessId": "t10",
+        "bodyColorId": "b-white",
+        "accessoryColorId": "a-chrome",
+        "quantity": 2
+      },
+      "offerIds": [
+        "off-pct-m2"
+      ],
+      "expected": {
+        "unitPriceCents": 9000,
+        "subtotalCents": 18000,
+        "discountCents": 1800,
+        "lineTotalCents": 16200,
+        "offerId": "off-pct-m2"
+      }
     },
     {
       "name": "percent discount is capped at 90",
-      "line": { "kind": "model", "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-white", "quantity": 1 },
-      "offerIds": ["off-pct-cap"],
-      "expected": { "unitPriceCents": 8000, "subtotalCents": 8000, "discountCents": 7200, "lineTotalCents": 800, "offerId": "off-pct-cap" }
+      "line": {
+        "kind": "model",
+        "modelId": "m2",
+        "thicknessId": "t10",
+        "bodyColorId": "b-white",
+        "accessoryColorId": "a-white",
+        "quantity": 1
+      },
+      "offerIds": [
+        "off-pct-cap"
+      ],
+      "expected": {
+        "unitPriceCents": 8000,
+        "subtotalCents": 8000,
+        "discountCents": 7200,
+        "lineTotalCents": 800,
+        "offerId": "off-pct-cap"
+      }
     },
     {
       "name": "amount discount applies per unit",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-black", "accessoryColorId": "a-black", "quantity": 2 },
-      "offerIds": ["off-amt-m1"],
-      "expected": { "unitPriceCents": 10000, "subtotalCents": 20000, "discountCents": 6000, "lineTotalCents": 14000, "offerId": "off-amt-m1" }
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t10",
+        "bodyColorId": "b-black",
+        "accessoryColorId": "a-black",
+        "quantity": 2
+      },
+      "offerIds": [
+        "off-amt-m1"
+      ],
+      "expected": {
+        "unitPriceCents": 10000,
+        "subtotalCents": 20000,
+        "discountCents": 6000,
+        "lineTotalCents": 14000,
+        "offerId": "off-amt-m1"
+      }
     },
     {
       "name": "overlapping discounts: the larger one wins",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-black", "accessoryColorId": "a-black", "quantity": 2 },
-      "offerIds": ["off-pct-m1", "off-amt-m1"],
-      "expected": { "unitPriceCents": 10000, "subtotalCents": 20000, "discountCents": 6000, "lineTotalCents": 14000, "offerId": "off-amt-m1" }
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t10",
+        "bodyColorId": "b-black",
+        "accessoryColorId": "a-black",
+        "quantity": 2
+      },
+      "offerIds": [
+        "off-pct-m1",
+        "off-amt-m1"
+      ],
+      "expected": {
+        "unitPriceCents": 10000,
+        "subtotalCents": 20000,
+        "discountCents": 6000,
+        "lineTotalCents": 14000,
+        "offerId": "off-amt-m1"
+      }
     },
     {
       "name": "expired offer is ignored",
-      "line": { "kind": "model", "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-white", "quantity": 1 },
-      "offerIds": ["off-expired"],
-      "expected": { "unitPriceCents": 8000, "subtotalCents": 8000, "discountCents": 0, "lineTotalCents": 8000, "offerId": null }
+      "line": {
+        "kind": "model",
+        "modelId": "m2",
+        "thicknessId": "t10",
+        "bodyColorId": "b-white",
+        "accessoryColorId": "a-white",
+        "quantity": 1
+      },
+      "offerIds": [
+        "off-expired"
+      ],
+      "expected": {
+        "unitPriceCents": 8000,
+        "subtotalCents": 8000,
+        "discountCents": 0,
+        "lineTotalCents": 8000,
+        "offerId": null
+      }
     },
     {
       "name": "disabled offer is ignored",
-      "line": { "kind": "model", "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-white", "quantity": 1 },
-      "offerIds": ["off-disabled"],
-      "expected": { "unitPriceCents": 8000, "subtotalCents": 8000, "discountCents": 0, "lineTotalCents": 8000, "offerId": null }
+      "line": {
+        "kind": "model",
+        "modelId": "m2",
+        "thicknessId": "t10",
+        "bodyColorId": "b-white",
+        "accessoryColorId": "a-white",
+        "quantity": 1
+      },
+      "offerIds": [
+        "off-disabled"
+      ],
+      "expected": {
+        "unitPriceCents": 8000,
+        "subtotalCents": 8000,
+        "discountCents": 0,
+        "lineTotalCents": 8000,
+        "offerId": null
+      }
     },
     {
       "name": "inactive thickness is rejected",
-      "line": { "kind": "model", "modelId": "m1", "thicknessId": "t25", "bodyColorId": "b-black", "accessoryColorId": "a-black", "quantity": 1 },
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t25",
+        "bodyColorId": "b-black",
+        "accessoryColorId": "a-black",
+        "quantity": 1
+      },
       "offerIds": [],
       "expectedError": "OPTION_UNAVAILABLE"
     },
     {
       "name": "bundle with surcharges: color surcharges are added on top of the bundle price",
       "line": {
-        "kind": "bundle", "offerId": "bundle-a", "quantity": 2,
+        "kind": "bundle",
+        "offerId": "bundle-a",
+        "quantity": 2,
         "selections": [
-          { "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-gold", "accessoryColorId": "a-silver" },
-          { "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-chrome" }
+          {
+            "modelId": "m1",
+            "thicknessId": "t10",
+            "bodyColorId": "b-gold",
+            "accessoryColorId": "a-silver"
+          },
+          {
+            "modelId": "m2",
+            "thicknessId": "t10",
+            "bodyColorId": "b-white",
+            "accessoryColorId": "a-chrome"
+          }
         ]
       },
       "offerIds": [],
-      "expected": { "unitPriceCents": 29000, "subtotalCents": 64000, "discountCents": 6000, "lineTotalCents": 58000, "offerId": "bundle-a" }
+      "expected": {
+        "unitPriceCents": 29000,
+        "subtotalCents": 64000,
+        "discountCents": 6000,
+        "lineTotalCents": 58000,
+        "offerId": "bundle-a"
+      }
     },
     {
       "name": "bundle without surcharges: the bundle price is final",
       "line": {
-        "kind": "bundle", "offerId": "bundle-b", "quantity": 1,
+        "kind": "bundle",
+        "offerId": "bundle-b",
+        "quantity": 1,
         "selections": [
-          { "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-gold", "accessoryColorId": "a-silver" },
-          { "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-chrome" }
+          {
+            "modelId": "m1",
+            "thicknessId": "t10",
+            "bodyColorId": "b-gold",
+            "accessoryColorId": "a-silver"
+          },
+          {
+            "modelId": "m2",
+            "thicknessId": "t10",
+            "bodyColorId": "b-white",
+            "accessoryColorId": "a-chrome"
+          }
         ]
       },
       "offerIds": [],
-      "expected": { "unitPriceCents": 25000, "subtotalCents": 32000, "discountCents": 7000, "lineTotalCents": 25000, "offerId": "bundle-b" }
+      "expected": {
+        "unitPriceCents": 25000,
+        "subtotalCents": 32000,
+        "discountCents": 7000,
+        "lineTotalCents": 25000,
+        "offerId": "bundle-b"
+      }
     },
     {
       "name": "expired bundle is rejected",
       "line": {
-        "kind": "bundle", "offerId": "bundle-expired", "quantity": 1,
+        "kind": "bundle",
+        "offerId": "bundle-expired",
+        "quantity": 1,
         "selections": [
-          { "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-black", "accessoryColorId": "a-silver" },
-          { "modelId": "m2", "thicknessId": "t10", "bodyColorId": "b-white", "accessoryColorId": "a-white" }
+          {
+            "modelId": "m1",
+            "thicknessId": "t10",
+            "bodyColorId": "b-black",
+            "accessoryColorId": "a-silver"
+          },
+          {
+            "modelId": "m2",
+            "thicknessId": "t10",
+            "bodyColorId": "b-white",
+            "accessoryColorId": "a-white"
+          }
         ]
       },
       "offerIds": [],
@@ -148,13 +572,62 @@
     {
       "name": "bundle selections must cover every bundle model exactly once",
       "line": {
-        "kind": "bundle", "offerId": "bundle-a", "quantity": 1,
+        "kind": "bundle",
+        "offerId": "bundle-a",
+        "quantity": 1,
         "selections": [
-          { "modelId": "m1", "thicknessId": "t10", "bodyColorId": "b-black", "accessoryColorId": "a-silver" }
+          {
+            "modelId": "m1",
+            "thicknessId": "t10",
+            "bodyColorId": "b-black",
+            "accessoryColorId": "a-silver"
+          }
         ]
       },
       "offerIds": [],
       "expectedError": "INVALID_INPUT"
+    },
+    {
+      "name": "amount discount larger than the unit price stops at zero",
+      "line": {
+        "kind": "model",
+        "modelId": "m2",
+        "thicknessId": "t10",
+        "bodyColorId": "b-white",
+        "accessoryColorId": "a-white",
+        "quantity": 3
+      },
+      "offerIds": [
+        "off-amt-huge-m2"
+      ],
+      "expected": {
+        "unitPriceCents": 8000,
+        "subtotalCents": 24000,
+        "discountCents": 24000,
+        "lineTotalCents": 0,
+        "offerId": "off-amt-huge-m2"
+      }
+    },
+    {
+      "name": "offer that has not started yet is ignored",
+      "line": {
+        "kind": "model",
+        "modelId": "m1",
+        "thicknessId": "t10",
+        "bodyColorId": "b-black",
+        "accessoryColorId": "a-silver",
+        "quantity": 1
+      },
+      "offerIds": [
+        "off-future-m1"
+      ],
+      "expected": {
+        "unitPriceCents": 10000,
+        "subtotalCents": 10000,
+        "discountCents": 0,
+        "lineTotalCents": 10000,
+        "offerId": null
+      }
     }
   ]
 }

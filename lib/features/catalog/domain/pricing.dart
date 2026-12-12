@@ -1,7 +1,8 @@
-/// T053 — Dart port of `packages/shared/src/pricing.ts`, for DISPLAY only in the app.
-/// The server (`placeOrder`) recomputes every price; this copy just lets the admin
-/// and the factory screens show the same numbers. Both implementations are checked
-/// against the same fixtures (`packages/shared/test/fixtures/pricing-cases.json`).
+/// T053 / T132 — Dart port of `packages/shared/src/pricing.ts`.
+/// Spark plan (research R18): this is the price that is CHARGED. The admin app computes
+/// it at approval; the website shows the TypeScript copy as an estimate. Both are checked
+/// against the same fixtures (`packages/shared/test/fixtures/pricing-cases.json`), so a
+/// change in one without the other fails a test.
 ///
 ///   unitPrice = thickness.priceCents + bodyColor.surchargeCents + accessoryColor.surchargeCents
 ///   one offer per line, the biggest discount wins; percent capped at 90%;

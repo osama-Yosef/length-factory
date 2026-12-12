@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 
 import { useReducedMotionSafe } from '@/components/motion';
-import type { CatalogModel } from '@/lib/catalog';
+import type { CatalogModel } from '@/lib/catalog-shape';
 
 import { ModelPreview } from './ModelPreview';
 

@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git-ignored) for `npm run dev -w workers/upload-signature`.
+# Use a test Cloudinary account here, never the production secret.
+# The Worker verifies real Firebase ID tokens (signed by Google). The Auth emulator's
+# tokens are unsigned, so they are refused: local runs need a sign-in to a real project.
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=

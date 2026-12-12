@@ -57,6 +57,8 @@ export interface CustomerOrder {
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
+  /** true while the factory has not approved it: totals are what the customer saw */
+  isEstimate: boolean;
   estimatedDays?: number;
   estimatedReadyDate?: Date;
   customerNote?: string;
@@ -84,9 +86,11 @@ export function orderFromDoc(id: string, d: DocumentData): CustomerOrder {
       paintedAt: toDate(p.paintedAt),
     },
     lines: Array.isArray(d.lines) ? (d.lines as OrderLine[]) : [],
-    subtotalCents: Number(d.subtotalCents ?? d.totalCents ?? 0),
+    // Before approval the order holds only the estimate the customer saw (Spark plan).
+    subtotalCents: Number(d.subtotalCents ?? d.totalCents ?? d.estimatedTotalCents ?? 0),
     discountCents: Number(d.discountCents ?? 0),
-    totalCents: Number(d.totalCents ?? 0),
+    totalCents: Number(d.totalCents ?? d.estimatedTotalCents ?? 0),
+    isEstimate: typeof d.totalCents !== 'number',
     estimatedDays: typeof d.estimatedDays === 'number' ? d.estimatedDays : undefined,
     estimatedReadyDate: toDate(d.estimatedReadyDate),
     customerNote: typeof d.customerNote === 'string' ? d.customerNote : undefined,

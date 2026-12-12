@@ -1,6 +1,6 @@
 /**
- * T068 — Model page. Static (ISR): rebuilt when the admin app changes this model
- * (tag `model:{slug}`) or offers (tag `offers`), and at most every hour anyway.
+ * T068 / T139 — Model page, built for every published model (static export). Prices and
+ * options switch to the live catalog in the browser (ModelConfigurator).
  */
 import { formatEGP, type BundleOffer } from '@lf/shared';
 import type { Metadata } from 'next';
@@ -18,11 +18,14 @@ import {
 
 import { ModelConfigurator } from './model-configurator';
 
-export const revalidate = 3600;
-export const dynamicParams = true;
+// Static export: every published model is built; a newer one is shown by not-found.tsx
+// from the live catalog until the next build.
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  return (await getPublishedModels()).map((m) => ({ slug: m.slug }));
+  const slugs = (await getPublishedModels()).map((m) => ({ slug: m.slug }));
+  // A static export needs at least one page; an empty shop builds a "not found" one.
+  return slugs.length ? slugs : [{ slug: 'none' }];
 }
 
 export async function generateMetadata({ params }: PageProps<'/models/[slug]'>): Promise<Metadata> {

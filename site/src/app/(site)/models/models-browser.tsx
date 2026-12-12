@@ -10,17 +10,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { ModelCard } from '@/components/model-preview/ModelCard';
 import { useReducedMotionSafe } from '@/components/motion';
 import { EmptyState } from '@/components/ui/states';
-import type { CatalogModel } from '@/lib/catalog';
+import type { CatalogModel } from '@/lib/catalog-shape';
 import { cn } from '@/lib/cn';
-import type { ModelDeal } from '@/lib/offers-logic';
+import { useLiveCatalog } from '@/lib/live-catalog';
+import { modelDeals, type ModelDeal } from '@/lib/offers-logic';
 
 export function ModelsBrowser({
-  models,
-  deals = {},
+  models: builtModels,
+  deals: builtDeals = {},
 }: {
   models: CatalogModel[];
   deals?: Record<string, ModelDeal>;
 }) {
+  // T139 — built list first, then the live catalog (new models, prices, offers).
+  const live = useLiveCatalog();
+  const models = live?.models ?? builtModels;
+  const deals = useMemo(
+    () => (live ? modelDeals(live.models, live.offers, live.loadedAt) : builtDeals),
+    [live, builtDeals],
+  );
   const { reduce } = useReducedMotionSafe();
   const types = useMemo(() => [...new Set(models.map((m) => m.type).filter(Boolean))], [models]);
   const [q, setQ] = useState('');

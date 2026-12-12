@@ -102,20 +102,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ({ clients: { db }, store: { doc, onSnapshot, setDoc, serverTimestamp } }) => {
         if (cancelled) return;
         const ref = doc(db, 'carts', uid);
-        stop = onSnapshot(ref, (snap) => {
-          const remote = sanitizeLines(snap.data()?.lines);
-          const guest = merged ? [] : readGuest();
-          merged = true;
-          if (guest.length) {
-            const all = mergeCarts(remote, guest);
-            writeGuest([]);
-            setLines(all);
-            void setDoc(ref, { lines: all, updatedAt: serverTimestamp() });
-          } else {
-            setLines(remote);
-          }
-          setStatus('ready');
-        });
+        // Right after sign-up the profile is shown from the local write before the server
+        // has it, so the rules may refuse the first listen: try again a few times.
+        const listen = (attempt: number) => {
+          stop = onSnapshot(
+            ref,
+            (snap) => {
+              const remote = sanitizeLines(snap.data()?.lines);
+              const guest = merged ? [] : readGuest();
+              merged = true;
+              if (guest.length) {
+                const all = mergeCarts(remote, guest);
+                writeGuest([]);
+                setLines(all);
+                void setDoc(ref, { lines: all, updatedAt: serverTimestamp() });
+              } else {
+                setLines(remote);
+              }
+              setStatus('ready');
+            },
+            () => {
+              if (cancelled || attempt >= 3) return;
+              window.setTimeout(() => !cancelled && listen(attempt + 1), 1000 * (attempt + 1));
+            },
+          );
+        };
+        listen(0);
       },
     );
     return () => {

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../domain/order_pricing.dart';
 import '../models/order_model.dart';
 
 abstract class OrderRemoteDataSource {
@@ -29,8 +32,77 @@ class OrderRemoteDataSourceImpl implements OrderRemoteDataSource {
 
   // ─────────────────────────── Streams ───────────────────────────
 
+  /// Website orders waiting for approval hold the customer's choices only (Spark plan):
+  /// the admin sees them priced live from the current catalog, exactly as approval
+  /// will price them. Names written by the customer are never shown.
   @override
-  Stream<List<OrderModel>> watchAllOrders() => _orders.orderBy('createdAt', descending: true).snapshots().map(_map);
+  Stream<List<OrderModel>> watchAllOrders() {
+    final orders = _orders.orderBy('createdAt', descending: true).snapshots();
+    final models = _firestore.collection('models').snapshots();
+    final offers = _firestore.collection('offers').where('isActive', isEqualTo: true).snapshots();
+    late StreamController<List<OrderModel>> out;
+    QuerySnapshot<Map<String, dynamic>>? o, m, f;
+    final subs = <StreamSubscription<Object?>>[];
+    void emit() {
+      if (o == null || m == null || f == null) return;
+      final modelMap = {for (final d in m!.docs) d.id: d.data()};
+      final offerMap = {for (final d in f!.docs) d.id: d.data()};
+      out.add([for (final d in o!.docs) OrderModel.fromMap(previewAwaiting(d.data(), modelMap, offerMap), d.id)]);
+    }
+
+    out = StreamController<List<OrderModel>>(
+      onListen: () {
+        subs
+          ..add(orders.listen((s) {
+            o = s;
+            emit();
+          }, onError: out.addError))
+          ..add(models.listen((s) {
+            m = s;
+            emit();
+          }, onError: out.addError))
+          ..add(offers.listen((s) {
+            f = s;
+            emit();
+          }, onError: out.addError));
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+      },
+    );
+    return out.stream;
+  }
+
+  /// Visible for tests: an awaiting order with prices and names from the catalog.
+  static Map<String, dynamic> previewAwaiting(
+    Map<String, dynamic> order,
+    Map<String, Map<String, dynamic>> models,
+    Map<String, Map<String, dynamic>> offers,
+  ) {
+    if (order['status'] != 'awaiting_approval' || order['lines'] is! List) return order;
+    final choices = (order['lines'] as List).map((l) => Map<String, dynamic>.from(l as Map)).toList();
+    try {
+      final p = priceOrder(choiceLines: choices, models: models, offers: offers, now: DateTime.now());
+      return {
+        ...order,
+        'lines': p.lines,
+        'subtotalCents': p.subtotalCents,
+        'discountCents': p.discountCents,
+        'totalCents': p.totalCents,
+      };
+    } catch (_) {
+      // A choice is no longer offered: show what the customer saw and flag the lines.
+      return {
+        ...order,
+        'lines': [
+          for (final c in choices) {...c, 'modelName': 'اختيار مش متاح دلوقتي'}
+        ],
+        'totalCents': order['estimatedTotalCents'],
+      };
+    }
+  }
 
   @override
   Stream<List<OrderModel>> watchCustomerOrders(String customerId) =>

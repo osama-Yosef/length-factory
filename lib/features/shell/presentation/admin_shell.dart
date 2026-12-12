@@ -15,6 +15,7 @@ import '../../accounts/presentation/screens/customers_screen.dart';
 import '../../accounts/presentation/screens/staff_screen.dart';
 import '../../dashboard/presentation/cubit/dashboard_cubit.dart';
 import '../../dashboard/presentation/screens/dashboard_screen.dart';
+import '../../orders/domain/auto_approver.dart';
 import '../../orders/domain/usecases/order_usecases.dart';
 import '../../orders/presentation/cubit/order_actions_cubit.dart';
 import '../../orders/presentation/cubit/orders_cubit.dart';
@@ -26,8 +27,28 @@ import '../../products/presentation/cubit/products_cubit.dart';
 ///
 /// Provides the admin-wide Cubits once so every tab (and every pushed
 /// details page) shares the same live data.
-class AdminShell extends StatelessWidget {
+class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
+
+  @override
+  State<AdminShell> createState() => _AdminShellState();
+}
+
+class _AdminShellState extends State<AdminShell> {
+  // T136 — verified customers' orders are approved while this screen is open.
+  final _autoApprover = sl<AutoApprover>();
+
+  @override
+  void initState() {
+    super.initState();
+    _autoApprover.start();
+  }
+
+  @override
+  void dispose() {
+    _autoApprover.stop();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

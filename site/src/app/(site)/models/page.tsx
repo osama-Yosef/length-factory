@@ -5,8 +5,6 @@ import { modelDeals } from '@/lib/offers-logic';
 
 import { ModelsBrowser } from './models-browser';
 
-// Offers start and end by the clock: refreshed by the `offers` tag and every 5 minutes.
-export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'الموديلات',
