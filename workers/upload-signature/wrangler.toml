@@ -2,6 +2,9 @@
 name = "lf-upload-signature"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+# One public address (https://lf-upload-signature.<account>.workers.dev); no per-version preview URLs.
+workers_dev = true
+preview_urls = false
 
 [vars]
 FIREBASE_PROJECT_ID = "length-factory"

@@ -124,7 +124,7 @@ admin can change. The rules are tested row by row (`tools/test/rules`) against `
 | Area | Choice |
 |:--|:--|
 | Website | Next.js 16 static export on Cloudflare Pages, React 19, Tailwind CSS 4, Motion; per-page CSP with script hashes |
-| Backend | Firestore + security rules (Spark plan), Firebase Auth, App Check (reCAPTCHA v3, Play Integrity); a Cloudflare Worker signs image uploads |
+| Backend | Firestore + security rules (Spark plan), Firebase Auth, App Check (reCAPTCHA Enterprise, Play Integrity); a Cloudflare Worker signs image uploads |
 | Shared logic | `packages/shared` (`@lf/shared`): pricing, offers, delivery estimate and Zod schemas, used by the site, the tools and the Worker; the Flutter app has a Dart port checked against the same pricing cases |
 | Admin app and factory screen | Flutter, Clean Architecture, Cubit (`flutter_bloc`), `get_it`, `dartz`, `go_router` |
 | Images | Cloudinary, signed uploads only (signature from the Worker, admins only) |
@@ -211,7 +211,7 @@ flutter test
 ```
 
 **Going live:** follow [docs/security-setup.md](docs/security-setup.md) (Spark plan, Auth,
-App Check with reCAPTCHA v3, Cloudinary, the upload Worker), then [docs/deploy.md](docs/deploy.md)
+App Check with reCAPTCHA Enterprise, Cloudinary, the upload Worker), then [docs/deploy.md](docs/deploy.md)
 (migration, rules, apps, website on Cloudflare Pages).
 
 ## Roadmap

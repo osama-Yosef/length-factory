@@ -2,7 +2,7 @@
 
 الخطوات دي بتشتغل على مشروع Firebase الحقيقي `length-factory` (خطة **Spark** المجانية) وعلى حساب Cloudflare بتاعك، فبتتعمل من جهازك وبحسابك، وبالترتيب ده.
 
-قبل ما تبدأ لازم تكون خلّصت [security-setup.md](security-setup.md): Authentication، و reCAPTCHA v3، و Cloudinary، والـ Worker.
+قبل ما تبدأ لازم تكون خلّصت [security-setup.md](security-setup.md): Authentication، و reCAPTCHA Enterprise، و Cloudinary، والـ Worker.
 
 | المهمة | الخطوة |
 |:--|:--|
@@ -128,7 +128,7 @@ flutter build windows --release --dart-define=SITE_URL=https://<الدومين> 
    - لو برّه Cloudflare، اعمل الـ CNAME اللي بيطلبه.
 2. ضيف الدومين في:
    - **Authentication ← Settings ← Authorized domains**
-   - الدومينات المسموحة لمفتاح **reCAPTCHA v3**
+   - الدومينات المسموحة لمفتاح **reCAPTCHA Enterprise** (Google Cloud Console ← reCAPTCHA ← المفتاح ← Edit)
 3. لو `SITE_URL` في تطبيق المدير اتغير، ابنيه تاني (الخطوة 5).
 
 ## 8. الفحص بعد النشر

@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "length-factory"
-  }
+  },
+  "targets": {
+    "length-factory": {
+      "hosting": {
+        "factory": [
+          "length-factory-factory"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

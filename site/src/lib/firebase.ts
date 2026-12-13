@@ -4,13 +4,13 @@
  * T045 — Firebase client for the browser.
  *  - Session survives browser restarts (browserLocalPersistence, FR-002); the rules end it
  *    30 days after sign-in (`auth_time`) and after "sign out everywhere" (FR-003, T140).
- *  - App Check (reCAPTCHA v3, free on the Spark plan) on every request in production; off
+ *  - App Check (reCAPTCHA Enterprise, free up to 10,000 assessments a month) on every request in production; off
  *    on the emulators. Enforced for Firestore in the Firebase console (T142).
  *  - `toAppError()` turns any Firebase error into a safe Arabic message.
  */
 import { ERROR_MESSAGES_AR, type ErrorReason } from '@lf/shared';
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getToken, initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
+import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
 import {
   browserLocalPersistence,
   connectAuthEmulator,
@@ -64,7 +64,7 @@ export function firebase(): Clients {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
   if (firstInit && !USE_EMULATORS && siteKey) {
     appCheck = initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(siteKey),
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
       isTokenAutoRefreshEnabled: true,
     });
   }
