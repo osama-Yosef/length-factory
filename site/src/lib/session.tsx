@@ -16,8 +16,41 @@ import type { User } from 'firebase/auth';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { afterFirstPaint } from './after-first-paint';
 import { loadFirebase } from './firebase-lazy';
 import { loginUrlFor } from './safe-next';
+
+/** Set while someone is signed in on this browser; a guest never had it. */
+export const SIGNED_IN_HINT = 'lf:signed-in';
+
+/** Public pages: a guest sees them without Firebase, so it can wait until after the first paint. */
+const PUBLIC_PATH = /^\/(?:models(?:\/.*)?|offers\/?)?$/;
+
+/**
+ * Whether the session can start after the first paint (pure, unit-tested): only on the
+ * public pages, and only for a browser where nobody is signed in. Customers and the
+ * customer pages start it at once, as before.
+ */
+export function sessionCanWait(pathname: string, signedInHint: boolean): boolean {
+  return !signedInHint && PUBLIC_PATH.test(pathname);
+}
+
+function readHint(): boolean {
+  try {
+    return window.localStorage.getItem(SIGNED_IN_HINT) === '1';
+  } catch {
+    return true; // storage blocked: start at once, as before
+  }
+}
+
+function writeHint(signedIn: boolean): void {
+  try {
+    if (signedIn) window.localStorage.setItem(SIGNED_IN_HINT, '1');
+    else window.localStorage.removeItem(SIGNED_IN_HINT);
+  } catch {
+    // storage blocked: the session still works, it just starts at once next time
+  }
+}
 
 export interface CustomerProfile {
   name: string;
@@ -93,53 +126,69 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let stopAuth: (() => void) | undefined;
     let cancelled = false;
 
-    void loadFirebase().then(({ clients, auth: authApi, store }) => {
-      if (cancelled) return;
-      const { auth, db } = clients;
-      const { onAuthStateChanged, signOut } = authApi;
-      const { doc, onSnapshot } = store;
-      stopAuth = onAuthStateChanged(auth, (user) => {
-        stopProfile?.();
-        stopProfile = undefined;
-        if (!user) {
-          setSession((prev) =>
-            prev.status === 'signed-out' && prev.reason ? prev : { status: 'signed-out' },
+    const start = () =>
+      void loadFirebase().then(({ clients, auth: authApi, store }) => {
+        if (cancelled) return;
+        const { auth, db } = clients;
+        const { onAuthStateChanged, signOut } = authApi;
+        const { doc, onSnapshot } = store;
+        stopAuth = onAuthStateChanged(auth, (user) => {
+          stopProfile?.();
+          stopProfile = undefined;
+          writeHint(Boolean(user));
+          if (!user) {
+            setSession((prev) =>
+              prev.status === 'signed-out' && prev.reason ? prev : { status: 'signed-out' },
+            );
+            return;
+          }
+          setSession({ status: 'signed-in', user, profile: null });
+          const end = (reason: SignOutReason) => {
+            if (auth.currentUser?.uid !== user.uid) return;
+            setSession({ status: 'signed-out', reason });
+            void signOut(auth);
+          };
+          const authTime = authTimeOf(user);
+          stopProfile = onSnapshot(
+            doc(db, 'users', user.uid),
+            (snap) => {
+              const data = snap.data();
+              const profile = snap.exists() ? (data as CustomerProfile) : null;
+              if (profile && profile.isActive === false) return end('suspended');
+              const signedOutAt = data?.signedOutAt;
+              void authTime.then((t) => {
+                if (t === null) return;
+                const verdict = sessionVerdict(
+                  t,
+                  signedOutAt && typeof signedOutAt.toMillis === 'function'
+                    ? signedOutAt.toMillis()
+                    : null,
+                  Date.now(),
+                );
+                if (verdict !== 'ok') end('expired');
+              });
+              setSession({ status: 'signed-in', user, profile });
+            },
+            // Rules deny reads once the account is disabled or deleted: treat as signed out.
+            () => void signOut(auth),
           );
-          return;
-        }
-        setSession({ status: 'signed-in', user, profile: null });
-        const end = (reason: SignOutReason) => {
-          if (auth.currentUser?.uid !== user.uid) return;
-          setSession({ status: 'signed-out', reason });
-          void signOut(auth);
-        };
-        const authTime = authTimeOf(user);
-        stopProfile = onSnapshot(
-          doc(db, 'users', user.uid),
-          (snap) => {
-            const data = snap.data();
-            const profile = snap.exists() ? (data as CustomerProfile) : null;
-            if (profile && profile.isActive === false) return end('suspended');
-            const signedOutAt = data?.signedOutAt;
-            void authTime.then((t) => {
-              if (t === null) return;
-              const verdict = sessionVerdict(
-                t,
-                signedOutAt && typeof signedOutAt.toMillis === 'function' ? signedOutAt.toMillis() : null,
-                Date.now(),
-              );
-              if (verdict !== 'ok') end('expired');
-            });
-            setSession({ status: 'signed-in', user, profile });
-          },
-          // Rules deny reads once the account is disabled or deleted: treat as signed out.
-          () => void signOut(auth),
-        );
+        });
       });
-    });
+
+    // A guest on a public page: show the page as signed out now (guest cart, "دخول"),
+    // and let Firebase confirm it once the page has painted.
+    let cancelWait: (() => void) | undefined;
+    if (sessionCanWait(window.location.pathname, readHint())) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- provisional state until Firebase confirms
+      setSession({ status: 'signed-out' });
+      cancelWait = afterFirstPaint(start);
+    } else {
+      start();
+    }
 
     return () => {
       cancelled = true;
+      cancelWait?.();
       stopProfile?.();
       stopAuth?.();
     };
