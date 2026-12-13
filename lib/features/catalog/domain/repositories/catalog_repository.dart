@@ -16,4 +16,11 @@ abstract class CatalogRepository {
   Future<Either<Failure, Unit>> saveModel(ModelEntity model, {required bool isNew});
 
   Future<Either<Failure, Unit>> setModelStatus(String id, ModelStatus status);
+
+  /// The factory's colours (`settings/colorLibrary`); empty until the first save.
+  Stream<ColorLibrary> watchColorLibrary();
+
+  Future<Either<Failure, ColorLibrary>> getColorLibrary();
+
+  Future<Either<Failure, Unit>> saveColorLibrary(ColorLibrary library);
 }

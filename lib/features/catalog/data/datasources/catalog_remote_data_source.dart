@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../catalog_publisher.dart';
+import '../models/color_library_mapper.dart';
 import '../models/model_mapper.dart';
 
 class CatalogRemoteDataSource {
@@ -43,6 +44,18 @@ class CatalogRemoteDataSource {
       targetId: m.id,
     );
   }
+
+  // ── The factory's colours: settings/colorLibrary (admin only) ──────────
+  DocumentReference<Map<String, dynamic>> get _colorLibrary =>
+      _db.collection(FirestoreCollections.settings).doc('colorLibrary');
+
+  Stream<ColorLibrary> watchColorLibrary() =>
+      _colorLibrary.snapshots().map((s) => ColorLibraryMapper.fromMap(s.data()));
+
+  Future<ColorLibrary> getColorLibrary() async => ColorLibraryMapper.fromMap((await _colorLibrary.get()).data());
+
+  Future<void> saveColorLibrary(ColorLibrary library) =>
+      _colorLibrary.set({...ColorLibraryMapper.toMap(library), 'updatedAt': FieldValue.serverTimestamp()});
 
   Future<void> setStatus(String id, ModelStatus status) async {
     final before = (await _models.doc(id).get()).data() ?? const <String, dynamic>{};

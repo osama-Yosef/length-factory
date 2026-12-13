@@ -14,6 +14,7 @@ import '../cubit/admin_models_cubit.dart';
 import '../cubit/model_actions_cubit.dart';
 import '../widgets/catalog_image.dart';
 import '../widgets/hex_color_field.dart';
+import 'color_library_screen.dart';
 import 'model_editor_screen.dart';
 
 /// T101 — The catalog tab: every model with its status, search and status filter.
@@ -40,6 +41,11 @@ class AdminModelsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('الكتالوج'),
         actions: [
+          TextButton.icon(
+            onPressed: () => UiHelpers.push(context, const ColorLibraryScreen()),
+            icon: const Icon(Icons.palette_outlined, size: 18),
+            label: const Text('ألوان المصنع'),
+          ),
           TextButton.icon(
             onPressed: () => UiHelpers.push(
               context,

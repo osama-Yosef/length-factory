@@ -25,6 +25,7 @@ void main() {
     await sl.reset();
     repo = _Repo();
     when(() => repo.newModelId()).thenReturn('new-id');
+    when(() => repo.getColorLibrary()).thenAnswer((_) async => const Right(ColorLibrary.empty));
     when(() => repo.isSlugTaken(any(), exceptId: any(named: 'exceptId'))).thenAnswer((_) async => const Right(false));
     when(() => repo.saveModel(any(), isNew: any(named: 'isNew'))).thenAnswer((_) async => const Right(unit));
     sl

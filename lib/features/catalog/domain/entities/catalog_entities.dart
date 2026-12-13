@@ -192,3 +192,37 @@ class ModelEntity extends Equatable {
         sortOrder,
       ];
 }
+
+/// The factory's colours (`settings/colorLibrary`, admin only). A new model starts with all
+/// of them switched on; each model can then switch a colour off or change its surcharge.
+class ColorLibrary extends Equatable {
+  final List<ColorOption> bodyColors;
+  final List<ColorOption> accessoryColors;
+
+  const ColorLibrary({this.bodyColors = const [], this.accessoryColors = const []});
+
+  static const empty = ColorLibrary();
+
+  bool get isEmpty => bodyColors.isEmpty && accessoryColors.isEmpty;
+
+  ColorLibrary copyWith({List<ColorOption>? bodyColors, List<ColorOption>? accessoryColors}) => ColorLibrary(
+        bodyColors: bodyColors ?? this.bodyColors,
+        accessoryColors: accessoryColors ?? this.accessoryColors,
+      );
+
+  /// [current] plus every library colour it does not have yet (same id, or same name and
+  /// hex), switched on. Colours already on the model keep their own state and surcharge.
+  static List<ColorOption> merge(List<ColorOption> current, List<ColorOption> library) {
+    String sig(ColorOption c) => '${c.name.trim().toLowerCase()}|${c.hex.toUpperCase()}';
+    final ids = {for (final c in current) c.id};
+    final sigs = {for (final c in current) sig(c)};
+    return [
+      ...current,
+      for (final c in library)
+        if (!ids.contains(c.id) && !sigs.contains(sig(c))) c.copyWith(isActive: true),
+    ];
+  }
+
+  @override
+  List<Object?> get props => [bodyColors, accessoryColors];
+}
