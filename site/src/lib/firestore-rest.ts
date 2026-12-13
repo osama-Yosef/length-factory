@@ -47,35 +47,11 @@ const BASE = USE_EMULATORS
   ? 'http://127.0.0.1:8080'
   : 'https://firestore.googleapis.com';
 
-let buildToken: Promise<string | null> | undefined;
-
-/** Build time: the debug token swapped for an App Check token (once per build). */
-function buildAppCheckToken(): Promise<string | null> {
-  buildToken ??= (async () => {
-    const debugToken = process.env.APP_CHECK_DEBUG_TOKEN;
-    const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID;
-    const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-    if (!debugToken || !appId || !apiKey) return null;
-    const res = await fetch(
-      `https://firebaseappcheck.googleapis.com/v1/projects/${PROJECT}/apps/${appId}:exchangeDebugToken?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ debugToken }),
-        cache: 'no-store',
-      },
-    );
-    if (!res.ok) throw new Error(`App Check debug token exchange: ${res.status}`);
-    return ((await res.json()) as { token: string }).token;
-  })();
-  return buildToken;
-}
-
 async function appCheckHeaders(): Promise<Record<string, string>> {
   if (USE_EMULATORS) return {};
   const token =
     typeof window === 'undefined'
-      ? await buildAppCheckToken()
+      ? (process.env.APP_CHECK_BUILD_TOKEN ?? null)
       : await import('./firebase').then((m) => m.appCheckToken()).catch(() => null);
   return token ? { 'X-Firebase-AppCheck': token } : {};
 }
