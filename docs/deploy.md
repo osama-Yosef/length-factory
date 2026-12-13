@@ -107,6 +107,8 @@ flutter build windows --release --dart-define=SITE_URL=https://<الدومين> 
    | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Text | `dytgdp642` |
    | `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | Text | الـ Site key (security-setup.md، خطوة 3) |
    | `APP_CHECK_DEBUG_TOKEN` | **Secret** | توكن الـ build (security-setup.md، خطوة 3) |
+   | `NEXT_PUBLIC_SITE_URL` | Text | اختياري. عنوان الموقع لو مختلف عن `https://length-factory.pages.dev` |
+   | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Text | اختياري. كود التحقق من Search Console (الخطوة 7.1) |
 
    القيم اللي بتبدأ بـ `NEXT_PUBLIC_` بتبقى جوه الصفحات وده عادي، لأنها مش أسرار. السر الوحيد هو `APP_CHECK_DEBUG_TOKEN`، وده بيتستخدم وقت الـ build بس.
 3. **Save and Deploy**. بعد كده أي push على `main` بيعمل deploy لوحده.
@@ -130,6 +132,19 @@ flutter build windows --release --dart-define=SITE_URL=https://<الدومين> 
    - **Authentication ← Settings ← Authorized domains**
    - الدومينات المسموحة لمفتاح **reCAPTCHA Enterprise** (Google Cloud Console ← reCAPTCHA ← المفتاح ← Edit)
 3. لو `SITE_URL` في تطبيق المدير اتغير، ابنيه تاني (الخطوة 5).
+4. في Pages ← **Variables and Secrets**، غيّر `NEXT_PUBLIC_SITE_URL` للدومين الجديد (من غير `/` في الآخر)، وأعد البناء. ده بيغيّر الـ canonical والـ sitemap.
+5. في Search Console ضيف الدومين الجديد كـ property تانية، وابعت الـ sitemap بتاعه (الخطوة 7.1).
+
+### 7.1 جوجل (Search Console)
+
+الموقع بيطلع `sitemap.xml` و`robots.txt` لوحده مع كل build. صفحات العميل (السلة، الطلبات، الحساب، الدخول) مقفولة قدام جوجل.
+
+1. افتح https://search.google.com/search-console ← **Add property** ← **URL prefix** ← اكتب عنوان الموقع، زي `https://length-factory.pages.dev/`.
+2. اختار طريقة التحقق **HTML tag**. هيديك سطر زي `<meta name="google-site-verification" content="ABC123…" />`. انسخ اللي بين علامتين التنصيص بعد `content=` بس.
+3. Pages ← **Variables and Secrets** ← ضيف `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (Text) بالقيمة دي، وأعد البناء (Deploy hook أو Retry).
+4. ارجع Search Console ودوس **Verify**.
+5. **Sitemaps** ← اكتب `sitemap.xml` ← **Submit**.
+6. اختياري: **URL inspection** ← حط رابط الرئيسية ← **Request indexing**. الظهور في نتايج البحث بياخد من أيام لكام أسبوع.
 
 ## 8. الفحص بعد النشر
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
 
 import { Providers } from '@/components/providers';
+import { SITE_URL } from '@/lib/site-url';
 
 import './globals.css';
 
@@ -22,11 +23,13 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   display: 'swap',
 });
 
-/** Absolute base for canonical and Open Graph URLs; set NEXT_PUBLIC_SITE_URL once the domain is live. */
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://length-factory.pages.dev';
+/** Google Search Console "HTML tag" code (the content="…" value only), set on Cloudflare Pages. */
+const GOOGLE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 export const metadata: Metadata = {
+  // Absolute base for canonical and Open Graph URLs.
   metadataBase: new URL(SITE_URL),
+  ...(GOOGLE_VERIFICATION ? { verification: { google: GOOGLE_VERIFICATION } } : {}),
   title: {
     default: 'لينث فاكتوري | أجسام مكاوي البخار',
     template: '%s | لينث فاكتوري',

@@ -115,13 +115,15 @@ class ModelEditorState extends Equatable {
 /// instead of removed, masks the same size as the base image, and publishing only
 /// with all three images.
 class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditorState> {
+  final CatalogRepository _repo;
   final SaveModelUseCase _save;
   final SignedImageUploader _uploader;
   final Random _random;
 
   ModelEditorCubit(CatalogRepository repo, this._save, this._uploader,
       {ModelEntity? existing, int nextSortOrder = 0, Random? random})
-      : _random = random ?? Random.secure(),
+      : _repo = repo,
+        _random = random ?? Random.secure(),
         super(existing != null
             ? ModelEditorState(
                 model: existing,
@@ -183,6 +185,32 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
       _setColors(k, [...colors(k), ColorOption(id: _newId(k == ColorKind.body ? 'b' : 'a'), name: '', hex: '#808080')]);
 
   void updateColor(ColorKind k, ColorOption c) => _setColors(k, [for (final o in colors(k)) o.id == c.id ? c : o]);
+
+  /// A new model starts with every factory colour switched on (called once by the screen).
+  Future<void> startWithFactoryColors() async {
+    if (!state.isNew || _m.bodyColors.isNotEmpty || _m.accessoryColors.isNotEmpty) return;
+    final res = await _repo.getColorLibrary();
+    res.fold((_) => _error('ماقدرتش أجيب ألوان المصنع. ضيف الألوان يدوي أو جرّب تاني.'), (lib) {
+      // The admin may have added colours while the library was loading: keep them.
+      _set(_m.copyWith(
+        bodyColors: ColorLibrary.merge(_m.bodyColors, lib.bodyColors),
+        accessoryColors: ColorLibrary.merge(_m.accessoryColors, lib.accessoryColors),
+      ));
+    });
+  }
+
+  /// Adds the factory colours this model does not have yet (switched on).
+  Future<void> addFactoryColors() async {
+    final res = await _repo.getColorLibrary();
+    res.fold((_) => _error('ماقدرتش أجيب ألوان المصنع. جرّب تاني.'), (lib) {
+      if (lib.isEmpty) return _info('لسه مافيش ألوان مصنع. ضيفها من شاشة "ألوان المصنع".');
+      final body = ColorLibrary.merge(_m.bodyColors, lib.bodyColors);
+      final acc = ColorLibrary.merge(_m.accessoryColors, lib.accessoryColors);
+      final added = body.length - _m.bodyColors.length + acc.length - _m.accessoryColors.length;
+      _set(_m.copyWith(bodyColors: body, accessoryColors: acc));
+      _info(added == 0 ? 'كل ألوان المصنع موجودة في الموديل ده.' : 'اتضاف $added لون من ألوان المصنع.');
+    });
+  }
 
   void removeColor(ColorKind k, String id) {
     final prefix = k == ColorKind.body ? 'b' : 'a';

@@ -31,4 +31,16 @@ class CatalogRepositoryImpl implements CatalogRepository {
         await _remote.setStatus(id, status);
         return unit;
       });
+
+  @override
+  Stream<ColorLibrary> watchColorLibrary() => guardStream(_remote.watchColorLibrary());
+
+  @override
+  Future<Either<Failure, ColorLibrary>> getColorLibrary() => guard(_remote.getColorLibrary);
+
+  @override
+  Future<Either<Failure, Unit>> saveColorLibrary(ColorLibrary library) => guard(() async {
+        await _remote.saveColorLibrary(library);
+        return unit;
+      });
 }

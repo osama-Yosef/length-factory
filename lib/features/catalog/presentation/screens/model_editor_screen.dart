@@ -23,7 +23,8 @@ class ModelEditorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => ModelEditorCubit(sl(), sl(), sl(), existing: existing, nextSortOrder: nextSortOrder),
+      create: (_) => ModelEditorCubit(sl(), sl(), sl(), existing: existing, nextSortOrder: nextSortOrder)
+        ..startWithFactoryColors(),
       child: const _EditorView(),
     );
   }
@@ -59,6 +60,24 @@ class _EditorView extends StatelessWidget {
                       onPressed: cubit.addThickness, icon: const Icon(Icons.add), label: const Text('تخانة')),
                   child:
                       Column(children: [for (final t in s.model.thicknesses) _ThicknessRow(key: ValueKey(t.id), t: t)]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'الموديل بياخد ألوان المصنع كلها. اقفل اللي مش متاح فيه، أو غيّر الزيادة.',
+                          style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: cubit.addFactoryColors,
+                        icon: const Icon(Icons.palette_outlined, size: 18),
+                        label: const Text('ضيف ألوان المصنع الناقصة'),
+                      ),
+                    ],
+                  ),
                 ),
                 for (final k in ColorKind.values)
                   _Section(
