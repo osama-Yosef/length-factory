@@ -4,7 +4,7 @@
  * Only documents the rules make public (`publicCatalog/*`, `publicConfig/*`) can be read.
  *
  * With App Check enforced on Firestore every request needs an App Check token:
- *  - browser: from the SDK (reCAPTCHA v3), the same one the session already uses;
+ *  - browser: from the SDK (reCAPTCHA Enterprise), the same one the session already uses;
  *  - build (Cloudflare Pages): `APP_CHECK_DEBUG_TOKEN`, a debug token registered in the
  *    Firebase console and kept as a Pages build secret, swapped for a short-lived token.
  */

@@ -46,7 +46,8 @@ Future<void> bootstrap() async {
 /// T052 / T142 — App Check: Firestore rejects requests without a valid token (enforced
 /// in the Firebase console; free on the Spark plan).
 ///  - Android: Play Integrity (debug provider in debug builds / on the emulators).
-///  - Web: reCAPTCHA v3 (free; Enterprise needs billing).
+///  - Web: reCAPTCHA Enterprise (Google Cloud Fraud Defense; App Check no longer accepts
+///    new reCAPTCHA v3 sites). Free up to 10,000 assessments a month.
 ///  - Windows: debug provider. Each office/factory PC has its own token, registered in
 ///    the Firebase console and stored in the PC's `APP_CHECK_DEBUG_TOKEN` environment
 ///    variable — never inside the app (docs/security-setup.md).
@@ -65,7 +66,7 @@ Future<void> activateAppCheck() async {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
       providerApple: kDebugMode ? const AppleDebugProvider() : const AppleDeviceCheckProvider(),
-      providerWeb: kIsWeb ? ReCaptchaV3Provider(recaptchaSiteKey) : null,
+      providerWeb: kIsWeb ? ReCaptchaEnterpriseProvider(recaptchaSiteKey) : null,
       providerWindows: const WindowsDebugProvider(),
     );
   } catch (e) {

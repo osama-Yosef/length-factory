@@ -132,3 +132,6 @@ site/out/
 
 # Local Claude Code tooling (machine-specific paths)
 .claude/
+
+# Firebase CLI deploy cache
+.firebase/

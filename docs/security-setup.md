@@ -43,21 +43,26 @@
 > - App Check (الخطوة 3) بيمنع السكريبتات.
 > - كل عملية حساسة بتتسجل في `securityEvents` (موافقة، دفعة، إيقاف، تغيير سعر).
 
-## 3. App Check بـ reCAPTCHA v3 (مجاني)
+## 3. App Check بـ reCAPTCHA Enterprise (مجاني لحد 10,000 تحقق في الشهر)
 
 App Check بيضمن إن الطلبات جاية من الموقع والتطبيق بتوعنا بس، مش من سكريبت.
 
-### مفتاح reCAPTCHA v3 (للموقع وشاشة التصنيع على الويب)
+> App Check مابقاش بيقبل مفاتيح reCAPTCHA v3 الجديدة ("reCAPTCHA Classic has been deprecated"). البديل هو **reCAPTCHA Enterprise**، واسمه دلوقتي **Google Cloud Fraud Defense**. لو كنت عملت مفتاح v3 قبل كده، امسحه من [reCAPTCHA Admin](https://www.google.com/recaptcha/admin).
 
-1. افتح [reCAPTCHA Admin](https://www.google.com/recaptcha/admin/create) ← اعمل مفتاح جديد:
-   - النوع: **Score based (v3)**.
-   - Domains: دومين الموقع، و `<المشروع>.pages.dev`، و `length-factory-factory.web.app`، و `localhost`.
-2. هيديك مفتاحين:
-   - **Site key**: عادي إنه يكون علني.
-     - في Cloudflare Pages كمتغير `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`.
-     - وفي build شاشة التصنيع كـ `--dart-define=RECAPTCHA_SITE_KEY=...`.
-   - **Secret key**: سرّي. بيتحط في Firebase بس، في الخطوة الجاية.
-3. Firebase Console ← **App Check** ← Apps ← تطبيق الويب ← **reCAPTCHA** ← حط الـ **Secret key** ← Save.
+### مفتاح reCAPTCHA Enterprise (للموقع وشاشة التصنيع على الويب)
+
+1. افتح [Google Cloud Console](https://console.cloud.google.com) واختار مشروع `length-factory` من فوق.
+2. دوّر على **reCAPTCHA** (أو **Fraud Defense**) في خانة البحث. لو طلب **Enable API**، فعّله.
+3. **Create key**:
+   - **Display name**: `length-factory-web`.
+   - **Application type / Platform**: **Web**.
+   - **Domains**: دومين الموقع، و `<المشروع>.pages.dev`، و `length-factory-factory.web.app`، و `localhost`.
+   - **Use checkbox challenge**: سيبه **مقفول** (المفتاح score-based، من غير مربع "أنا مش روبوت").
+   - لو فيه اختيار **Web Application Firewall (WAF)**: سيبه مقفول.
+4. هيديك **Key ID** واحد بس (مافيش secret). ده الـ **site key**، وعادي يكون علني:
+   - في Cloudflare Pages كمتغير `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`.
+   - وفي build شاشة التصنيع كـ `--dart-define=RECAPTCHA_SITE_KEY=...`.
+5. Firebase Console ← **App Check** ← Apps ← تطبيق الويب ← **reCAPTCHA Enterprise** ← حط الـ Key ID ← Save.
 
 ### توكن للـ build بتاع الموقع (Cloudflare Pages)
 
