@@ -22,7 +22,11 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   display: 'swap',
 });
 
+/** Absolute base for canonical and Open Graph URLs; set NEXT_PUBLIC_SITE_URL once the domain is live. */
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://length-factory.pages.dev';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'لينث فاكتوري | أجسام مكاوي البخار',
     template: '%s | لينث فاكتوري',

@@ -5,10 +5,16 @@
  * build used (`publicCatalog/current`) plus `publicConfig/delivery`: two small REST reads,
  * no Firebase SDK, shared by every component on the page and refreshed after a minute.
  * Static pages render the build snapshot first, then switch to this.
+ *
+ * The read needs an App Check token, and getting one loads Firebase and reCAPTCHA
+ * (more main-thread work than the page itself). Pages that already show the build
+ * snapshot wait until the visitor interacts or the page has been idle for a moment,
+ * so the first paint never waits on it. Prices are read again when ordering.
  */
 import type { Offer } from '@lf/shared';
 import { useEffect, useState } from 'react';
 
+import { afterFirstPaint } from './after-first-paint';
 import { catalogFromDoc, deliveryDaysFrom, type CatalogModel } from './catalog-shape';
 import { readPublicDoc } from './firestore-rest';
 
@@ -54,11 +60,17 @@ export function useLiveCatalog(): LiveCatalog | undefined {
   const [live, setLive] = useState<LiveCatalog>();
   useEffect(() => {
     let cancelled = false;
-    fetchLiveCatalog()
-      .then((c) => !cancelled && setLive(c))
-      .catch(() => undefined);
+    const load = () => {
+      fetchLiveCatalog()
+        .then((c) => !cancelled && setLive(c))
+        .catch(() => undefined);
+    };
+    // Already fetched or on its way (the cart, another component): use it now.
+    const cancelWait =
+      cached && Date.now() - cached.at < MAX_AGE_MS ? (load(), () => {}) : afterFirstPaint(load);
     return () => {
       cancelled = true;
+      cancelWait();
     };
   }, []);
   return live;
