@@ -68,12 +68,13 @@ App Check بيضمن إن الطلبات جاية من الموقع والتطب
 
 الـ build بيقرا الكتالوج من Firestore عشان يعمل الصفحات الثابتة. بعد التفعيل، القراءة دي محتاجة توكن App Check، والـ build مافيهوش متصفح يجيب توكن.
 
-1. Firebase Console ← App Check ← Apps ← تطبيق الويب ← ⋮ ← **Manage debug tokens** ← **Add debug token**.
+1. Firebase Console ← App Check ← Apps ← **`length_factory (web)`** (الـ App ID بيخلص بـ `3fc432284e682cf81aa138`، مش تطبيق `windows`) ← ⋮ ← **Manage debug tokens** ← **Add debug token**.
    - سيبه يولّد التوكن، وسمّيه `cloudflare-pages-build`.
 2. حطه في Cloudflare Pages ← المشروع ← **Settings** ← **Variables and Secrets**:
    - الاسم: `APP_CHECK_DEBUG_TOKEN`.
    - النوع: **Secret**، للـ Production بس.
 3. التوكن ده بيقرا اللي الـ rules بتسمح بيه لأي زائر بس (الكتالوج وإعدادات التسليم). برضه غيّره كل 90 يوم.
+4. وقت الـ build، `site/scripts/next-build.mjs` بيبدّل التوكن ده بتوكن قصير العمر قبل ما Next يبدأ. لو التوكن مش متسجّل على تطبيق الويب، الـ build بيقف برسالة `App Check debug token exchange failed: 403`.
 
 ### Android: Play Integrity
 

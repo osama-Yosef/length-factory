@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/csp-hashes.mjs",
+    "build": "node scripts/next-build.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/csp-hashes.mjs",
     "start": "npx --yes serve out -l 3000",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
