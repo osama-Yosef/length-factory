@@ -163,7 +163,7 @@ function Swatch({ color, label }: { color: PreviewColor; label: string }) {
     <span className="flex items-center gap-1.5">
       <span
         aria-hidden
-        className="size-4 rounded-full border border-white/30"
+        className="size-4 rounded-full border border-fg/30"
         style={{ backgroundColor: color.hex }}
       />
       {label}: {color.name}

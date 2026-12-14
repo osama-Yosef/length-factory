@@ -85,7 +85,7 @@ export function OrdersList() {
                 'shrink-0 rounded-full border px-4 py-1.5 text-sm transition-colors',
                 active
                   ? 'border-brand-blue bg-brand-blue/20 text-ink'
-                  : 'border-hairline text-ink-muted hover:bg-white/5',
+                  : 'border-hairline text-ink-muted hover:bg-fg/5',
               )}
             >
               {f.label}
@@ -112,7 +112,7 @@ export function OrdersList() {
                 >
                   <Link
                     href={`/orders/view?id=${encodeURIComponent(o.id)}`}
-                    className="glass flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] p-5 transition-colors hover:bg-white/5"
+                    className="glass flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] p-5 transition-colors hover:bg-fg/5"
                   >
                     <div className="min-w-0">
                       <p className="font-bold tabular" dir="ltr">

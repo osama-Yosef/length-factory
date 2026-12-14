@@ -347,7 +347,7 @@ function SignOutCard() {
       </h2>
       <Link
         href="/logout"
-        className="inline-flex h-11 items-center justify-center rounded-sm border border-hairline hover:bg-white/5"
+        className="inline-flex h-11 items-center justify-center rounded-sm border border-hairline hover:bg-fg/5"
       >
         خروج من الجهاز ده
       </Link>

@@ -12,18 +12,14 @@ class AuthHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Image.asset('assets/images/app_icon.png', width: 96, height: 96),
-        const SizedBox(height: 16),
-        const Text(
-          AppConstants.appName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: AppColors.textPrimary,
+        Semantics(
+          label: '${AppConstants.appName} — ${AppConstants.appNameEn}',
+          image: true,
+          child: ExcludeSemantics(
+            child: Image.asset('assets/images/logo_full.png', width: 260, filterQuality: FilterQuality.medium),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
         Text(
           subtitle,
           textAlign: TextAlign.center,

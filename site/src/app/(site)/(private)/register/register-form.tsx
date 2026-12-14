@@ -131,13 +131,13 @@ export function RegisterForm() {
               aria-current={step === n ? 'step' : undefined}
             >
               <span
-                className={`grid size-7 place-items-center rounded-full text-xs font-bold transition-colors ${active ? 'metal-blue text-white' : 'bg-white/10 text-ink-muted'}`}
+                className={`grid size-7 place-items-center rounded-full text-xs font-bold transition-colors ${active ? 'metal-blue text-white' : 'bg-fg/10 text-ink-muted'}`}
               >
                 {n}
               </span>
               <span className={active ? 'text-ink' : 'text-ink-muted'}>{label}</span>
               {n === 1 ? (
-                <span className="h-px flex-1 overflow-hidden bg-white/10">
+                <span className="h-px flex-1 overflow-hidden bg-fg/10">
                   <motion.span
                     className="block h-full bg-brand-blue-light"
                     initial={false}

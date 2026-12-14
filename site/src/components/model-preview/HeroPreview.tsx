@@ -33,7 +33,7 @@ export function HeroPreview({ model }: { model: CatalogModel }) {
         bodyColor={body}
         accessoryColor={accessory}
         priority
-        className="w-full drop-shadow-[0_40px_50px_rgb(0_0_0/0.6)]"
+        className="w-full drop-shadow-[0_40px_50px_var(--shadow-strong)]"
       />
       <p className="glass rounded-full px-4 py-1.5 text-sm text-ink-muted" aria-live="off">
         جسم <span className="text-ink">{body.name}</span> · كماليات{' '}

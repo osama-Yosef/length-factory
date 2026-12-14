@@ -25,7 +25,7 @@ export function PasswordMeter({
     <div className="flex flex-col gap-1.5" aria-live="polite">
       <div className="flex gap-1.5" aria-hidden>
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+          <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/10">
             <motion.div
               className={`h-full ${level.color}`}
               initial={false}

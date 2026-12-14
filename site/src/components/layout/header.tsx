@@ -5,24 +5,25 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { BrandMark, BrandName } from '@/components/brand/brand';
 import { useCart } from '@/lib/cart';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/lib/session';
 
 import { MobileNav } from './mobile-nav';
 import { NAV_LINKS } from './nav-links';
+import { ThemeToggle } from './theme-toggle';
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="لينث فاكتوري، الصفحة الرئيسية">
-      <span
-        aria-hidden
-        className="metal-blue grid size-9 place-items-center rounded-sm font-display text-lg font-extrabold text-white"
-      >
-        L
+    <Link href="/" className="flex min-w-0 items-center gap-2">
+      <BrandMark size={40} />
+      {/* small phones: the Arabic name only, smaller; from 640px with the English line */}
+      <span className="contents sm:hidden">
+        <BrandName compact className="text-[13px]" />
       </span>
-      <span className="font-display text-lg font-extrabold">
-        <span className="metal-text">لينث</span> <span className="text-brand-orange">فاكتوري</span>
+      <span className="hidden sm:contents">
+        <BrandName />
       </span>
     </Link>
   );
@@ -34,7 +35,7 @@ function CartButton() {
     <Link
       href="/cart"
       data-cart-target
-      className="relative grid size-11 place-items-center rounded-sm text-ink-muted transition-colors hover:bg-white/5 hover:text-ink"
+      className="relative grid size-11 place-items-center rounded-sm text-ink-muted transition-colors hover:bg-fg/5 hover:text-ink"
       aria-label={count > 0 ? `السلة، فيها ${count} قطعة` : 'السلة فاضية'}
     >
       <svg
@@ -135,7 +136,7 @@ function AccountMenu() {
             <Link
               role="menuitem"
               href="/account"
-              className="rounded-[8px] px-3 py-2 hover:bg-white/5"
+              className="rounded-[8px] px-3 py-2 hover:bg-fg/5"
               onClick={() => setOpen(false)}
             >
               حسابي وكشف الحساب
@@ -143,7 +144,7 @@ function AccountMenu() {
             <Link
               role="menuitem"
               href="/orders"
-              className="rounded-[8px] px-3 py-2 hover:bg-white/5"
+              className="rounded-[8px] px-3 py-2 hover:bg-fg/5"
               onClick={() => setOpen(false)}
             >
               طلباتي
@@ -151,7 +152,7 @@ function AccountMenu() {
             <Link
               role="menuitem"
               href="/logout"
-              className="rounded-[8px] px-3 py-2 text-danger hover:bg-white/5"
+              className="rounded-[8px] px-3 py-2 text-danger hover:bg-fg/5"
               onClick={() => setOpen(false)}
             >
               تسجيل الخروج
@@ -168,7 +169,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-hairline bg-graphite-950/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
-        <div className="flex items-center gap-8">
+        <div className="flex min-w-0 items-center gap-8">
           <Logo />
           <nav aria-label="القائمة الرئيسية" className="hidden md:block">
             <ul className="flex items-center gap-1">
@@ -198,7 +199,8 @@ export function Header() {
             </ul>
           </nav>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <ThemeToggle />
           <CartButton />
           <div className="hidden md:block">
             <AccountMenu />

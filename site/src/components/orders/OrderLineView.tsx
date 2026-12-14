@@ -8,7 +8,7 @@ function Swatch({ color, label }: { color: OrderColor; label: string }) {
     <span className="inline-flex items-center gap-1.5">
       <span
         aria-hidden
-        className="size-3.5 shrink-0 rounded-full border border-white/30"
+        className="size-3.5 shrink-0 rounded-full border border-fg/30"
         style={{ backgroundColor: color.hex }}
       />
       <span className="text-ink-muted">{label}:</span> {color.name}

@@ -98,7 +98,8 @@ class CloudinaryConfig {
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'Length Factory';
+  static const String appName = 'أجسام البخار الفردوس';
+  static const String appNameEn = 'ALFARDOS STEAMBODY';
 
   /// Customer website (T121): customers order there, not in the app. Set at build time:
   /// `--dart-define=SITE_URL=https://...`. Empty → the screen shows no link button.

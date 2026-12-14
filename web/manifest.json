@@ -1,11 +1,11 @@
 {
-    "name": "Length Factory · التصنيع",
+    "name": "الفردوس · التصنيع",
     "short_name": "التصنيع",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "شاشة التصنيع لـ Length Factory",
+    "description": "شاشة التصنيع لأجسام البخار الفردوس",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

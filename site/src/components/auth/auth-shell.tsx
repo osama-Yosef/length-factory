@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { BrandMark } from '@/components/brand/brand';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Centered glass card with a soft brand glow, used by login / register / reset. */
@@ -18,7 +19,10 @@ export function AuthShell({
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-10 -z-10 mx-auto h-64 w-64 rounded-full bg-brand-blue/25 blur-3xl"
       />
-      <div className="glass rounded-lg p-6 shadow-[0_30px_80px_-40px_rgb(0_0_0/0.9)] sm:p-8">
+      <div className="mb-5 flex justify-center">
+        <BrandMark size={64} />
+      </div>
+      <div className="glass rounded-lg p-6 shadow-[0_30px_80px_-40px_var(--shadow-strong)] sm:p-8">
         <h1 className="font-display text-2xl font-extrabold">
           <span className="metal-text">{title}</span>
         </h1>

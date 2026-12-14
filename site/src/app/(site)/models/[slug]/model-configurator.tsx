@@ -123,10 +123,10 @@ export function ModelConfigurator({
     <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:gap-12">
       {/* studio-lit stage */}
       <div className="lg:sticky lg:top-24 lg:self-start">
-        <div className="relative overflow-hidden rounded-lg border border-hairline bg-[radial-gradient(ellipse_at_50%_35%,#2a313c_0%,#14181e_55%,#0b0d10_100%)] p-4 sm:p-8">
+        <div className="relative overflow-hidden rounded-lg border border-hairline stage-hero p-4 sm:p-8">
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-24 start-1/2 h-64 w-[70%] -translate-x-1/2 rounded-full bg-white/10 blur-3xl"
+            className="pointer-events-none absolute -top-24 start-1/2 h-64 w-[70%] -translate-x-1/2 rounded-full bg-fg/10 blur-3xl"
           />
           <ModelPreview
             modelName={model.name}

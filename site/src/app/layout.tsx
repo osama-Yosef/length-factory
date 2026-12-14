@@ -3,6 +3,7 @@ import { Cairo, IBM_Plex_Sans_Arabic } from 'next/font/google';
 
 import { Providers } from '@/components/providers';
 import { SITE_URL } from '@/lib/site-url';
+import { THEME_BOOT } from '@/lib/theme';
 
 import './globals.css';
 
@@ -31,8 +32,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   ...(GOOGLE_VERIFICATION ? { verification: { google: GOOGLE_VERIFICATION } } : {}),
   title: {
-    default: 'لينث فاكتوري | أجسام مكاوي البخار',
-    template: '%s | لينث فاكتوري',
+    default: 'أجسام البخار الفردوس | ALFARDOS STEAMBODY',
+    template: '%s | أجسام البخار الفردوس',
   },
   description: 'اطلب أجسام مكاوي البخار بالموديل والتخانة واللون اللي يناسبك، مباشرة من المصنع.',
   robots: { index: true, follow: true },
@@ -40,13 +41,26 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0B0D10',
-  colorScheme: 'dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0B0D10' },
+    { media: '(prefers-color-scheme: light)', color: '#F4F6F9' },
+  ],
+  colorScheme: 'dark light',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${plexArabic.variable}`}>
+    <html
+      lang="ar"
+      dir="rtl"
+      data-theme="dark"
+      className={`${cairo.variable} ${plexArabic.variable}`}
+      // The boot script below sets data-theme before React hydrates.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <Providers>{children}</Providers>
       </body>
