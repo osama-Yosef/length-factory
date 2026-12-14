@@ -5,6 +5,7 @@ import {
   addBundleLine,
   addModelLine,
   CartFullError,
+  changeModelLine,
   itemCount,
   mergeCarts,
   removeLine,
@@ -64,6 +65,49 @@ describe('editing', () => {
       id,
     );
     expect(itemCount(lines)).toBe(5);
+  });
+});
+
+describe('changeModelLine (edit from the cart)', () => {
+  it('changes thickness and colours in place, keeping quantity, note and position', () => {
+    let lines = addModelLine([], { ...gold, note: 'بدون شعار' }, () => 'a');
+    lines = addModelLine(lines, { ...gold, thicknessId: 't20' }, () => 'b');
+    const next = changeModelLine(lines, 'a', {
+      thicknessId: 't10',
+      bodyColorId: 'black',
+      accessoryColorId: 'silver',
+    });
+    expect(next.map((l) => l.lineId)).toEqual(['a', 'b']);
+    expect(next[0]).toMatchObject({
+      thicknessId: 't10',
+      bodyColorId: 'black',
+      accessoryColorId: 'silver',
+      quantity: 2,
+      note: 'بدون شعار',
+    });
+  });
+
+  it('merges with a line that already has the new choice (quantities add up)', () => {
+    let lines = addModelLine([], { ...gold, note: 'أ' }, () => 'a');
+    lines = addModelLine(
+      lines,
+      { ...gold, thicknessId: 't20', quantity: 998, note: 'ب' },
+      () => 'b',
+    );
+    const next = changeModelLine(lines, 'b', {
+      thicknessId: 't15',
+      bodyColorId: 'gold',
+      accessoryColorId: 'copper',
+    });
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ lineId: 'b', quantity: 999, note: 'ب / أ' });
+  });
+
+  it('ignores bundles and unknown lines', () => {
+    const lines = addBundleLine([], { offerId: 'o', selections: [], quantity: 1 }, () => 'x');
+    const opts = { thicknessId: 't', bodyColorId: 'b', accessoryColorId: 'a' };
+    expect(changeModelLine(lines, 'x', opts)).toBe(lines);
+    expect(changeModelLine(lines, 'nope', opts)).toBe(lines);
   });
 });
 

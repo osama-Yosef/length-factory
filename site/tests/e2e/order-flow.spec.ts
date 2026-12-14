@@ -115,6 +115,38 @@ test.describe('signed in', () => {
     );
   });
 
+  test('5b · a cart line can be edited in place; the same choice twice becomes one line', async ({
+    page,
+  }) => {
+    await page.goto('/cart');
+    const items = page.getByRole('list', { name: 'أصناف السلة' }).getByRole('listitem');
+    await expect(items).toHaveCount(2);
+
+    // Change the thickness of the first line: still two lines, the first one now 2 مم.
+    await items.first().getByRole('button', { name: /^عدّل/ }).click();
+    await items.first().getByRole('button', { name: /2 مم/ }).click();
+    await items.first().getByRole('button', { name: 'احفظ التعديل' }).click();
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText('2 مم');
+
+    // Make the first line identical to the second: they become one line of 2 pieces.
+    const second = await items.nth(1).innerText();
+    const thickness = second.match(/التخانة:\s*([^·]+)·/)?.[1]?.trim() ?? '';
+    const body = second.match(/الجسم:\s*([^·\n]+)/)?.[1]?.trim() ?? '';
+    await items.first().getByRole('button', { name: /^عدّل/ }).click();
+    await items
+      .first()
+      .getByRole('button', { name: new RegExp(thickness) })
+      .click();
+    await items
+      .first()
+      .getByRole('button', { name: new RegExp(`^${body}`) })
+      .click();
+    await items.first().getByRole('button', { name: 'احفظ التعديل' }).click();
+    await expect(items).toHaveCount(1);
+    await expect(items.first().getByRole('spinbutton')).toHaveValue('2');
+  });
+
   test("6 · a new customer's order waits for approval: not in the factory, no charge", async ({
     page,
   }) => {

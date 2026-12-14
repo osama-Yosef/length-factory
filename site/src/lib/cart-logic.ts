@@ -98,6 +98,43 @@ export function updateLine(
   });
 }
 
+export type ModelLineOptions = Pick<
+  ModelCartLine,
+  'thicknessId' | 'bodyColorId' | 'accessoryColorId'
+>;
+
+/**
+ * Changes the thickness or colours of a model line in place. If another line already has
+ * the new combination, the two become one line (quantities add up, capped at 999) in the
+ * edited line's place, so the cart never holds the same choice twice.
+ */
+export function changeModelLine(
+  lines: CartLine[],
+  lineId: string,
+  options: ModelLineOptions,
+): CartLine[] {
+  const line = lines.find((l) => l.lineId === lineId);
+  if (!line || line.kind !== 'model') return lines;
+  const edited: ModelCartLine = { ...line, ...options };
+  const twin = lines.find(
+    (l) => l.lineId !== lineId && l.kind === 'model' && sameModelLine(l, edited),
+  ) as ModelCartLine | undefined;
+  if (!twin) return lines.map((l) => (l.lineId === lineId ? edited : l));
+  const note = [edited.note, twin.note]
+    .filter((n) => n?.trim())
+    .join(' / ')
+    .slice(0, 300);
+  const merged: ModelCartLine = {
+    ...edited,
+    quantity: Math.min(MAX_MODEL_QTY, edited.quantity + twin.quantity),
+  };
+  if (note) merged.note = note;
+  else delete merged.note;
+  return lines
+    .filter((l) => l.lineId !== twin.lineId)
+    .map((l) => (l.lineId === lineId ? merged : l));
+}
+
 export const removeLine = (lines: CartLine[], lineId: string): CartLine[] =>
   lines.filter((l) => l.lineId !== lineId);
 

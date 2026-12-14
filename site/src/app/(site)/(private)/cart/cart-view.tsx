@@ -5,7 +5,13 @@
  * note, totals, the delivery estimate, and confirmation. Lines that changed in the catalog
  * since they were added are flagged and block confirmation until removed.
  */
-import { formatEGP, formatSurcharge, type CartLine } from '@lf/shared';
+import {
+  formatEGP,
+  formatSurcharge,
+  type CartLine,
+  type ColorOption,
+  type ModelCartLine,
+} from '@lf/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -18,11 +24,12 @@ import {
   type CartRow,
 } from '@/components/cart/use-priced-cart';
 import { ModelPreview } from '@/components/model-preview/ModelPreview';
-import { QuantityStepper } from '@/components/model-preview/pickers';
+import { ColorPicker, QuantityStepper, ThicknessPicker } from '@/components/model-preview/pickers';
 import { CountUp, useReducedMotionSafe } from '@/components/motion';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useCart } from '@/lib/cart';
+import type { ModelLineOptions } from '@/lib/cart-logic';
 import { useRequireCustomer } from '@/lib/session';
 
 export function CartView() {
@@ -90,6 +97,15 @@ export function CartView() {
             ))}
           </AnimatePresence>
         </ul>
+        <Link
+          href="/models"
+          className="flex h-12 items-center justify-center gap-2 rounded-md border border-dashed border-hairline text-sm font-medium text-ink-muted transition-colors hover:border-brand-blue-light hover:text-ink"
+        >
+          <span aria-hidden className="text-lg">
+            +
+          </span>
+          ضيف موديل تاني للطلب
+        </Link>
       </div>
 
       <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -162,6 +178,12 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
   const { line, priced, problem } = row;
   const [note, setNote] = useState(line.note ?? '');
   const max = line.kind === 'bundle' ? 99 : 999;
+  const model = line.kind === 'model' ? models[line.modelId] : undefined;
+  // A line whose option was switched off can be fixed here instead of removed.
+  const canEdit = line.kind === 'model' && model !== undefined;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ModelLineOptions | null>(null);
+  const open = canEdit && (editing || problem !== undefined);
 
   return (
     <motion.li
@@ -176,7 +198,12 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
       className={`glass flex flex-col gap-4 rounded-md p-4 sm:flex-row ${problem ? 'border-warning/50' : ''}`}
     >
       <div className="w-full shrink-0 rounded-sm bg-[radial-gradient(ellipse_at_50%_30%,#262c36_0%,#12151a_70%)] p-2 sm:w-40">
-        <LineThumb line={line} models={models} priced={priced} />
+        <LineThumb
+          line={line}
+          models={models}
+          priced={priced}
+          draft={open && line.kind === 'model' ? (draft ?? pickDefaults(line, model!)) : null}
+        />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -185,17 +212,64 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
             <h3 className="font-bold">{lineTitle(line, priced, models)}</h3>
             {priced?.offer ? <p className="text-xs text-success">{priced.offer.title}</p> : null}
           </div>
-          <button
-            type="button"
-            onClick={() => void cart.remove(line.lineId)}
-            className="rounded-sm px-2 py-1 text-sm text-ink-muted hover:bg-white/5 hover:text-danger"
-            aria-label={`امسح ${lineTitle(line, priced, models)} من السلة`}
-          >
-            امسح
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {canEdit && !open ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(null);
+                  setEditing(true);
+                }}
+                className="rounded-sm px-2 py-1 text-sm text-brand-blue-light hover:bg-white/5"
+                aria-label={`عدّل التخانة أو ألوان ${lineTitle(line, priced, models)}`}
+              >
+                عدّل
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void cart.remove(line.lineId)}
+              className="rounded-sm px-2 py-1 text-sm text-ink-muted hover:bg-white/5 hover:text-danger"
+              aria-label={`امسح ${lineTitle(line, priced, models)} من السلة`}
+            >
+              امسح
+            </button>
+          </div>
         </div>
 
-        {problem ? <p className="text-sm text-warning">{problem}</p> : <LineOptions row={row} />}
+        {problem ? (
+          <p className="text-sm text-warning">
+            {canEdit ? 'التخانة أو اللون ده مابقاش متاح. اختار تاني من تحت.' : problem}
+          </p>
+        ) : null}
+        {open && line.kind === 'model' ? (
+          <LineEditor
+            line={line}
+            model={model!}
+            draft={draft ?? pickDefaults(line, model!)}
+            onDraft={setDraft}
+            canCancel={!problem}
+            onCancel={() => {
+              setEditing(false);
+              setDraft(null);
+            }}
+            onSave={async (options) => {
+              await cart.changeOptions(line.lineId, options);
+              setEditing(false);
+              setDraft(null);
+            }}
+          />
+        ) : !problem ? (
+          <LineOptions row={row} />
+        ) : null}
+        {line.kind === 'model' && model && !open ? (
+          <Link
+            href={`/models/${model.slug}`}
+            className="self-start text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            عايز نفس الموديل بلون أو تخانة تانية كمان؟
+          </Link>
+        ) : null}
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <QuantityStepper
@@ -316,17 +390,23 @@ function LineThumb({
   line,
   models,
   priced,
+  draft,
 }: {
   line: CartLine;
   models: Record<string, CartModelInfo>;
   priced: CartRow['priced'];
+  draft?: ModelLineOptions | null;
 }) {
   const modelId = line.kind === 'model' ? line.modelId : line.selections[0]?.modelId;
   const model = modelId ? models[modelId] : undefined;
-  const body =
-    line.kind === 'model' ? priced?.options?.bodyColor : priced?.bundleItems?.[0]?.bodyColor;
-  const acc =
-    line.kind === 'model'
+  const body = draft
+    ? model?.bodyColors.find((c) => c.id === draft.bodyColorId)
+    : line.kind === 'model'
+      ? priced?.options?.bodyColor
+      : priced?.bundleItems?.[0]?.bodyColor;
+  const acc = draft
+    ? model?.accessoryColors.find((c) => c.id === draft.accessoryColorId)
+    : line.kind === 'model'
       ? priced?.options?.accessoryColor
       : priced?.bundleItems?.[0]?.accessoryColor;
   if (!model || !body || !acc)
@@ -342,6 +422,104 @@ function LineThumb({
       accessoryColor={acc}
       width={320}
     />
+  );
+}
+
+const activeOnly = <T extends { isActive: boolean }>(list: T[]) => list.filter((o) => o.isActive);
+
+/** The line's current choice where it is still offered, otherwise the first one offered. */
+function pickDefaults(line: ModelCartLine, model: CartModelInfo): ModelLineOptions {
+  const pick = (list: { id: string; isActive: boolean }[], id: string) =>
+    activeOnly(list).some((o) => o.id === id) ? id : (activeOnly(list)[0]?.id ?? id);
+  return {
+    thicknessId: pick(model.thicknesses, line.thicknessId),
+    bodyColorId: pick(model.bodyColors, line.bodyColorId),
+    accessoryColorId: pick(model.accessoryColors, line.accessoryColorId),
+  };
+}
+
+function LineEditor({
+  line,
+  model,
+  draft,
+  onDraft,
+  canCancel,
+  onCancel,
+  onSave,
+}: {
+  line: ModelCartLine;
+  model: CartModelInfo;
+  draft: ModelLineOptions;
+  onDraft: (d: ModelLineOptions) => void;
+  canCancel: boolean;
+  onCancel: () => void;
+  onSave: (d: ModelLineOptions) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const thicknesses = activeOnly(model.thicknesses);
+  const bodies = activeOnly(model.bodyColors);
+  const accs = activeOnly(model.accessoryColors);
+  const t = thicknesses.find((x) => x.id === draft.thicknessId);
+  const b: ColorOption | undefined = bodies.find((x) => x.id === draft.bodyColorId);
+  const a: ColorOption | undefined = accs.find((x) => x.id === draft.accessoryColorId);
+  const unit = t && b && a ? t.priceCents + b.surchargeCents + a.surchargeCents : null;
+  const unchanged =
+    draft.thicknessId === line.thicknessId &&
+    draft.bodyColorId === line.bodyColorId &&
+    draft.accessoryColorId === line.accessoryColorId;
+
+  return (
+    <div className="flex flex-col gap-4 rounded-sm border border-hairline bg-white/[0.03] p-3">
+      <ThicknessPicker
+        options={thicknesses}
+        value={draft.thicknessId}
+        onChange={(id) => onDraft({ ...draft, thicknessId: id })}
+      />
+      <ColorPicker
+        label="لون الجسم"
+        options={bodies}
+        value={draft.bodyColorId}
+        onChange={(id) => onDraft({ ...draft, bodyColorId: id })}
+      />
+      <ColorPicker
+        label="لون الكماليات"
+        options={accs}
+        value={draft.accessoryColorId}
+        onChange={(id) => onDraft({ ...draft, accessoryColorId: id })}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-muted">
+          سعر القطعة قبل أي خصم:{' '}
+          <strong className="tabular text-ink">{unit === null ? '—' : formatEGP(unit)}</strong>
+        </p>
+        <div className="flex gap-2">
+          {canCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="h-10 rounded-sm px-4 text-sm text-ink-muted hover:bg-white/5 hover:text-ink"
+            >
+              إلغاء
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={saving || unit === null || (unchanged && canCancel)}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await onSave(draft);
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="metal-blue h-10 rounded-sm px-5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {saving ? 'بنحفظ...' : 'احفظ التعديل'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
