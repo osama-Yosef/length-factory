@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/format_utils.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/brand_title.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/widgets/logout_button.dart';
@@ -28,7 +29,7 @@ class DashboardScreen extends StatelessWidget {
     final name = context.select<AuthCubit, String>((c) => c.state.user?.name ?? '');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('لوحة التحكم'), actions: const [LogoutButton()]),
+      appBar: AppBar(title: const BrandTitle(title: Text('لوحة التحكم')), actions: const [LogoutButton()]),
       body: BlocBuilder<DashboardCubit, DashboardState>(
         builder: (context, state) {
           if (state.stats == null) {

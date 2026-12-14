@@ -124,7 +124,7 @@ export function BundleSelector({
         <button
           type="button"
           onClick={onClose}
-          className="grid size-10 place-items-center rounded-full text-2xl text-ink-muted hover:bg-white/10 hover:text-ink"
+          className="grid size-10 place-items-center rounded-full text-2xl text-ink-muted hover:bg-fg/10 hover:text-ink"
           aria-label="اقفل"
         >
           ×
@@ -143,7 +143,7 @@ export function BundleSelector({
               className="glass grid gap-5 rounded-md p-4 md:grid-cols-[220px_1fr]"
             >
               <div>
-                <div className="rounded-md bg-[radial-gradient(ellipse_at_50%_30%,#262c36_0%,#12151a_70%)] p-3">
+                <div className="rounded-md stage p-3">
                   <ModelPreview
                     modelName={m.name}
                     baseImage={m.baseImage}

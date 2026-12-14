@@ -16,17 +16,14 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset('assets/images/app_icon.png', width: 112, height: 112),
-            const SizedBox(height: 20),
-            const Text(
-              AppConstants.appName,
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
+            Semantics(
+              label: AppConstants.appName,
+              image: true,
+              child: ExcludeSemantics(
+                child: Image.asset('assets/images/logo_full.png', width: 300, filterQuality: FilterQuality.medium),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 14),
             const Text(
               'نظام إدارة المصنع والطلبات',
               style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),

@@ -142,8 +142,8 @@ export function ColorPicker({
                 className={cn(
                   'grid size-11 place-items-center rounded-full border transition-[transform,box-shadow] duration-200',
                   isSelected
-                    ? 'scale-110 border-white shadow-[0_0_0_3px_var(--color-brand-blue-light)]'
-                    : 'border-white/20 group-hover:scale-105',
+                    ? 'scale-110 border-fg shadow-[0_0_0_3px_var(--color-brand-blue-light)]'
+                    : 'border-fg/20 group-hover:scale-105',
                 )}
                 style={{ backgroundColor: c.hex }}
               >

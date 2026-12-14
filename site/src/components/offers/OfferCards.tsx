@@ -25,7 +25,7 @@ function Thumb({ m, priority = false }: { m: CatalogModel; priority?: boolean })
   const body = m.bodyColors[0]!;
   const acc = m.accessoryColors[0]!;
   return (
-    <div className="rounded-md bg-[radial-gradient(ellipse_at_50%_30%,#262c36_0%,#12151a_70%)] p-2">
+    <div className="rounded-md stage p-2">
       <ModelPreview
         modelName={m.name}
         baseImage={m.baseImage}
@@ -79,7 +79,7 @@ export function DiscountOfferCard({
             <li key={m.id}>
               <Link
                 href={`/models/${m.slug}`}
-                className="group flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-white/5"
+                className="group flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-fg/5"
               >
                 <div className="w-24 shrink-0">
                   <Thumb m={m} priority={priority} />

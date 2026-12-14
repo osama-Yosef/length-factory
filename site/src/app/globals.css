@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Length Factory — "Industrial luxury" design tokens (T041)
@@ -37,6 +37,9 @@
   --color-hairline: rgb(255 255 255 / 0.08);
   --color-glass: rgb(26 30 37 / 0.6);
 
+  /* Foreground overlay for hovers, borders and dividers (white on dark, slate on light) */
+  --color-fg: #ffffff;
+
   /* Type (variables come from next/font in layout.tsx) */
   --font-display: var(--font-cairo), system-ui, sans-serif;
   --font-sans: var(--font-plex-arabic), system-ui, sans-serif;
@@ -65,11 +68,66 @@
   }
 }
 
+/* ── Light mode ───────────────────────────────────────────────────────────────
+   <html data-theme="light"> (set before paint by the script in layout.tsx, from the
+   visitor's choice or the device setting). Same names, light values. Text contrast on
+   #F4F6F9: ink ≈ 16.8:1 · ink-muted ≈ 7.0:1 · ink-faint ≈ 5.3:1 · blue-light ≈ 4.9:1 ·
+   orange ≈ 4.9:1 · success ≈ 4.7:1 · danger ≈ 5.9:1 · warning ≈ 4.7:1 (all AA).
+   ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --stage-from: #262c36;
+  --stage-to: #12151a;
+  --stage-edge: #0b0d10;
+  --sweep-hi: #ffffff;
+  --shadow-strong: rgb(0 0 0 / 0.8);
+  --body-glow-blue: rgb(29 78 216 / 0.18);
+  --body-glow-orange: rgb(249 115 22 / 0.08);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-graphite-950: #f4f6f9;
+  --color-graphite-900: #ffffff;
+  --color-graphite-800: #e6eaf0;
+  --color-graphite-700: #d7dde6;
+  --color-steel-500: #5b6676;
+  --color-steel-200: #1e293b;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-ink-faint: #56606e;
+  --color-brand-blue-light: #2563eb;
+  --color-brand-orange: #c2410c;
+  --color-success: #15803d;
+  --color-danger: #b91c1c;
+  --color-warning: #a16207;
+  --color-hairline: rgb(15 23 42 / 0.12);
+  --color-glass: rgb(255 255 255 / 0.78);
+  --color-fg: #0f172a;
+  --stage-from: #ffffff;
+  --stage-to: #e4e9f0;
+  --stage-edge: #d7dde6;
+  --sweep-hi: #94a3b8;
+  --shadow-strong: rgb(15 23 42 / 0.22);
+  --body-glow-blue: rgb(37 99 235 / 0.1);
+  --body-glow-orange: rgb(234 88 12 / 0.06);
+}
+
+/* A short cross-fade when the visitor switches modes (none with reduced motion). */
+:root.theme-switching,
+:root.theme-switching * {
+  transition:
+    background-color var(--duration-base) var(--ease-out-soft),
+    border-color var(--duration-base) var(--ease-out-soft),
+    color var(--duration-base) var(--ease-out-soft) !important;
+}
+
 /* ── Base ─────────────────────────────────────────────────────────────────── */
 
 @layer base {
   html {
     color-scheme: dark;
+    scrollbar-color: var(--color-graphite-700) transparent;
     background: var(--color-graphite-950);
     color: var(--color-ink);
     font-family: var(--font-sans);
@@ -118,10 +176,28 @@
 }
 
 @utility metal-blue {
-  background: linear-gradient(180deg, var(--color-brand-blue-light) 0%, var(--color-brand-blue) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--color-brand-blue-light) 0%,
+    var(--color-brand-blue) 100%
+  );
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.25),
     0 8px 24px -8px rgb(29 78 216 / 0.6);
+}
+
+/* The backdrop behind a product picture (dark stage / light studio). */
+@utility stage {
+  background: radial-gradient(ellipse at 50% 30%, var(--stage-from) 0%, var(--stage-to) 70%);
+}
+
+@utility stage-hero {
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    var(--stage-from) 0%,
+    var(--stage-to) 55%,
+    var(--stage-edge) 100%
+  );
 }
 
 @utility skeleton {
@@ -141,7 +217,7 @@
     100deg,
     var(--color-steel-500) 0%,
     var(--color-steel-200) 35%,
-    #ffffff 45%,
+    var(--sweep-hi) 45%,
     var(--color-steel-200) 55%,
     var(--color-steel-500) 100%
   );
@@ -168,8 +244,8 @@
 body {
   min-height: 100dvh;
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgb(29 78 216 / 0.18), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgb(249 115 22 / 0.08), transparent 60%),
+    radial-gradient(1200px 600px at 85% -10%, var(--body-glow-blue), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, var(--body-glow-orange), transparent 60%),
     var(--color-graphite-950);
 }
 
@@ -212,6 +288,11 @@ body {
 }
 
 @utility badge-shine {
-  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.55) 50%, transparent 80%);
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.55) 50%,
+    transparent 80%
+  );
   animation: badge-shine 0.9s var(--ease-out-soft) 2;
 }

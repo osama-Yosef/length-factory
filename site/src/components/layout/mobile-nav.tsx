@@ -35,7 +35,7 @@ export function MobileNav() {
         onClick={() => setOpen(true)}
         aria-label="فتح القائمة"
         aria-expanded={open}
-        className="grid size-11 place-items-center rounded-sm text-ink-muted hover:bg-white/5"
+        className="grid size-11 place-items-center rounded-sm text-ink-muted hover:bg-fg/5"
       >
         <svg
           aria-hidden
@@ -76,7 +76,7 @@ export function MobileNav() {
               dragElastic={{ top: 0, bottom: 0.4 }}
               onDragEnd={(_, info) => info.offset.y > 80 && setOpen(false)}
             >
-              <div aria-hidden className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/20" />
+              <div aria-hidden className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-fg/20" />
               <nav aria-label="القائمة الرئيسية">
                 <ul className="flex flex-col gap-1">
                   {NAV_LINKS.map((l) => (
@@ -85,7 +85,7 @@ export function MobileNav() {
                         href={l.href}
                         onClick={() => setOpen(false)}
                         aria-current={pathname === l.href ? 'page' : undefined}
-                        className="block rounded-sm px-4 py-3.5 text-lg hover:bg-white/5 aria-[current=page]:text-brand-orange"
+                        className="block rounded-sm px-4 py-3.5 text-lg hover:bg-fg/5 aria-[current=page]:text-brand-orange"
                       >
                         {l.label}
                       </Link>
@@ -98,7 +98,7 @@ export function MobileNav() {
                   <Link
                     href="/logout"
                     onClick={() => setOpen(false)}
-                    className="flex-1 rounded-sm px-4 py-3 text-center text-danger hover:bg-white/5"
+                    className="flex-1 rounded-sm px-4 py-3 text-center text-danger hover:bg-fg/5"
                   >
                     تسجيل الخروج
                   </Link>
@@ -115,7 +115,7 @@ export function MobileNav() {
                   ref={closeRef}
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-sm px-4 py-3 text-ink-muted hover:bg-white/5"
+                  className="rounded-sm px-4 py-3 text-ink-muted hover:bg-fg/5"
                 >
                   إغلاق
                 </button>

@@ -25,7 +25,7 @@ export function ModelCard({
 
   return (
     <article className="group glass relative flex h-full flex-col overflow-hidden rounded-md transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgb(29_78_216/0.6)]">
-      <div className="bg-[radial-gradient(ellipse_at_50%_30%,#262c36_0%,#12151a_70%)] p-4">
+      <div className="stage p-4">
         <ModelPreview
           modelName={model.name}
           baseImage={model.baseImage}
@@ -61,7 +61,7 @@ export function ModelCard({
               onMouseEnter={() => setBodyIndex(i)}
               onFocus={() => setBodyIndex(i)}
               onClick={() => setBodyIndex(i)}
-              className={`size-5 rounded-full border transition-transform hover:scale-125 ${i === bodyIndex ? 'border-white' : 'border-white/20'}`}
+              className={`size-5 rounded-full border transition-transform hover:scale-125 ${i === bodyIndex ? 'border-fg' : 'border-fg/20'}`}
               style={{ backgroundColor: c.hex }}
             />
           ))}

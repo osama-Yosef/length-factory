@@ -5,6 +5,7 @@ import '../../../../core/cubit/load_status.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/ui_helpers.dart';
+import '../../../../core/widgets/brand_title.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/widgets/logout_button.dart';
@@ -31,7 +32,7 @@ class ProductionScreen extends StatelessWidget {
         appBar: AppBar(
           title: BlocSelector<ProductionQueueCubit, ProductionQueueState, int>(
             selector: (s) => s.orders.length,
-            builder: (_, count) => Text('شاشة التصنيع ($count)'),
+            builder: (_, count) => BrandTitle(title: Text('شاشة التصنيع ($count)')),
           ),
           actions: [
             if (name.isNotEmpty)

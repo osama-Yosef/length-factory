@@ -132,7 +132,7 @@ export function CartView() {
             </div>
           </dl>
 
-          <div className="flex items-start gap-3 rounded-sm bg-white/5 p-3 text-sm">
+          <div className="flex items-start gap-3 rounded-sm bg-fg/5 p-3 text-sm">
             <span aria-hidden className="mt-0.5 text-lg">
               🚚
             </span>
@@ -197,7 +197,7 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
       }
       className={`glass flex flex-col gap-4 rounded-md p-4 sm:flex-row ${problem ? 'border-warning/50' : ''}`}
     >
-      <div className="w-full shrink-0 rounded-sm bg-[radial-gradient(ellipse_at_50%_30%,#262c36_0%,#12151a_70%)] p-2 sm:w-40">
+      <div className="w-full shrink-0 rounded-sm stage p-2 sm:w-40">
         <LineThumb
           line={line}
           models={models}
@@ -220,7 +220,7 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
                   setDraft(null);
                   setEditing(true);
                 }}
-                className="rounded-sm px-2 py-1 text-sm text-brand-blue-light hover:bg-white/5"
+                className="rounded-sm px-2 py-1 text-sm text-brand-blue-light hover:bg-fg/5"
                 aria-label={`عدّل التخانة أو ألوان ${lineTitle(line, priced, models)}`}
               >
                 عدّل
@@ -229,7 +229,7 @@ function LineItem({ row, models }: { row: CartRow; models: Record<string, CartMo
             <button
               type="button"
               onClick={() => void cart.remove(line.lineId)}
-              className="rounded-sm px-2 py-1 text-sm text-ink-muted hover:bg-white/5 hover:text-danger"
+              className="rounded-sm px-2 py-1 text-sm text-ink-muted hover:bg-fg/5 hover:text-danger"
               aria-label={`امسح ${lineTitle(line, priced, models)} من السلة`}
             >
               امسح
@@ -351,13 +351,13 @@ function LineOptions({ row }: { row: CartRow }) {
           · {i.thickness.label} ·
           <span
             aria-hidden
-            className="size-3 rounded-full border border-white/30"
+            className="size-3 rounded-full border border-fg/30"
             style={{ backgroundColor: i.bodyColor.hex }}
           />
           {i.bodyColor.name} /
           <span
             aria-hidden
-            className="size-3 rounded-full border border-white/30"
+            className="size-3 rounded-full border border-fg/30"
             style={{ backgroundColor: i.accessoryColor.hex }}
           />
           {i.accessoryColor.name}
@@ -376,7 +376,7 @@ function Opt({ label, value, swatch }: { label: string; value: string; swatch?: 
         {swatch ? (
           <span
             aria-hidden
-            className="size-3.5 rounded-full border border-white/30"
+            className="size-3.5 rounded-full border border-fg/30"
             style={{ backgroundColor: swatch }}
           />
         ) : null}
@@ -410,7 +410,7 @@ function LineThumb({
       ? priced?.options?.accessoryColor
       : priced?.bundleItems?.[0]?.accessoryColor;
   if (!model || !body || !acc)
-    return <div className="aspect-[4/3] w-full rounded-sm bg-white/5" aria-hidden />;
+    return <div className="aspect-[4/3] w-full rounded-sm bg-fg/5" aria-hidden />;
   return (
     <ModelPreview
       modelName={model.name}
@@ -469,7 +469,7 @@ function LineEditor({
     draft.accessoryColorId === line.accessoryColorId;
 
   return (
-    <div className="flex flex-col gap-4 rounded-sm border border-hairline bg-white/[0.03] p-3">
+    <div className="flex flex-col gap-4 rounded-sm border border-hairline bg-fg/[0.03] p-3">
       <ThicknessPicker
         options={thicknesses}
         value={draft.thicknessId}
@@ -497,7 +497,7 @@ function LineEditor({
             <button
               type="button"
               onClick={onCancel}
-              className="h-10 rounded-sm px-4 text-sm text-ink-muted hover:bg-white/5 hover:text-ink"
+              className="h-10 rounded-sm px-4 text-sm text-ink-muted hover:bg-fg/5 hover:text-ink"
             >
               إلغاء
             </button>
