@@ -5,6 +5,7 @@
 import type { Metadata } from 'next';
 
 import { BRAND_AR } from '@/components/brand/brand';
+import { ContactLinks } from '@/components/layout/contact-links';
 
 export const metadata: Metadata = {
   title: 'الخصوصية',
@@ -95,11 +96,15 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <ul className="list-disc space-y-2 ps-5">
         <li>تقدر تعدّل اسمك ورقم موبايلك من صفحة حسابي.</li>
         <li>
-          لو عايز تقفل حسابك وتمسح بياناتك، كلّم المصنع. الطلبات والحسابات المالية ممكن نحتفظ بيها
-          الفترة اللي محتاجينها للحسابات بس.
+          لو عايز تقفل حسابك وتمسح بياناتك، كلّم المصنع على الأرقام اللي تحت. الطلبات والحسابات
+          المالية ممكن نحتفظ بيها الفترة اللي محتاجينها للحسابات بس.
         </li>
       </ul>
     ),
+  },
+  {
+    title: 'للتواصل',
+    body: <ContactLinks />,
   },
 ];
 

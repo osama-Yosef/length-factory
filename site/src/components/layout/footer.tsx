@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { BrandMark, BrandName } from '@/components/brand/brand';
+import { ContactLinks } from '@/components/layout/contact-links';
 
 export function Footer() {
   return (
@@ -13,6 +14,10 @@ export function Footer() {
           </div>
           <p className="mt-3">أجسام مكاوي البخار، تصنيع مصري بالمقاس واللون اللي تختاره.</p>
         </div>
+        <address className="not-italic">
+          <h2 className="mb-2 font-semibold text-ink">كلّمنا</h2>
+          <ContactLinks />
+        </address>
         <nav aria-label="روابط الموقع">
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>
