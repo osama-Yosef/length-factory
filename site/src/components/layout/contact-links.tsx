@@ -71,13 +71,18 @@ export function ContactLinks({ className }: { className?: string }) {
       </li>
       <li>
         <a
-          href={mapsHref(CONTACT.place)}
+          href={mapsHref(CONTACT.place, CONTACT.address)}
           target="_blank"
           rel="noopener noreferrer"
-          className={LINK}
+          className="inline-flex items-start gap-2 rounded-md hover:text-ink focus-visible:text-ink"
         >
-          <PinIcon />
-          <span>{CONTACT.place}</span>
+          <span className="mt-0.5">
+            <PinIcon />
+          </span>
+          <span className="flex flex-col">
+            <span>{CONTACT.place}</span>
+            <span className="text-xs">{CONTACT.address} · افتح على الخريطة</span>
+          </span>
         </a>
       </li>
     </ul>
