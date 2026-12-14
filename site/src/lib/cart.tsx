@@ -21,12 +21,14 @@ import {
 import {
   addBundleLine,
   addModelLine,
+  changeModelLine,
   itemCount,
   mergeCarts,
   removeLine,
   sanitizeLines,
   updateLine,
   type NewBundleLine,
+  type ModelLineOptions,
   type NewModelLine,
 } from './cart-logic';
 import { loadFirebase } from './firebase-lazy';
@@ -42,6 +44,8 @@ export interface CartApi {
   addBundle: (item: NewBundleLine) => Promise<void>;
   update: (lineId: string, patch: { quantity?: number; note?: string }) => Promise<void>;
   remove: (lineId: string) => Promise<void>;
+  /** New thickness or colours for a model line (merges with an identical line). */
+  changeOptions: (lineId: string, options: ModelLineOptions) => Promise<void>;
   /** Increments on every successful add, so the header badge can bounce. */
   addedTick: number;
 }
@@ -172,6 +176,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       },
       update: (lineId, patch) => save(updateLine(linesRef.current, lineId, patch)),
       remove: (lineId) => save(removeLine(linesRef.current, lineId)),
+      changeOptions: (lineId, options) => save(changeModelLine(linesRef.current, lineId, options)),
     }),
     [status, lines, addedTick, save],
   );
