@@ -8,10 +8,10 @@ describe('contact links', () => {
     expect(whatsappHref(CONTACT.whatsapp)).toBe('https://wa.me/201090017702');
   });
 
-  it('opens the factory as a Google Maps search', () => {
-    expect(mapsHref(CONTACT.place)).toBe(
+  it('opens the factory listing on Google Maps by name and address', () => {
+    expect(mapsHref(CONTACT.place, CONTACT.address)).toBe(
       'https://www.google.com/maps/search/?api=1&query=' +
-        encodeURIComponent('مصنع الفردوس لتشغيل المعادن'),
+        encodeURIComponent('مصنع الفردوس لتشغيل المعادن، ميت حلفا، مركز قليوب، محافظة القليوبية'),
     );
   });
 });
