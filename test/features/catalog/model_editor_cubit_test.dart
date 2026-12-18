@@ -98,6 +98,25 @@ void main() {
     verify(() => uploader.upload(filePath: 'mask.png', purpose: UploadPurpose.mask, modelId: 'm1')).called(1);
   });
 
+  test('a new photo of another size drops the old masks (the stand-in drawing\'s, say)', () async {
+    when(() => uploader.upload(
+            filePath: any(named: 'filePath'), purpose: any(named: 'purpose'), modelId: any(named: 'modelId')))
+        .thenAnswer((_) async => const Right(ImageRef(publicId: 'photo', width: 1600, height: 1200)));
+    final c = make(existing: valid());
+    await c.uploadImage(const BaseImageSlot(), 'photo.jpg');
+    expect(c.state.model.baseImage.publicId, 'photo');
+    expect(c.state.model.bodyMask.isEmpty && c.state.model.accessoryMask.isEmpty, isTrue);
+  });
+
+  test('a new photo of the same size keeps the masks', () async {
+    when(() => uploader.upload(
+            filePath: any(named: 'filePath'), purpose: any(named: 'purpose'), modelId: any(named: 'modelId')))
+        .thenAnswer((_) async => const Right(ImageRef(publicId: 'photo', width: 1200, height: 900)));
+    final c = make(existing: valid());
+    await c.uploadImage(const BaseImageSlot(), 'photo.jpg');
+    expect(c.state.model.bodyMask, valid().bodyMask);
+  });
+
   test('save shows every problem and does not write', () async {
     final c = make();
     await c.save();
@@ -172,14 +191,40 @@ void main() {
       verifyNever(() => masker.fill(any()));
     });
 
-    test('no photo yet: nothing to make masks from, and publishing still asks for it', () async {
+    test('published with no photo: the stand-in drawing is put in its place', () async {
+      const dBase = ImageRef(publicId: 'd-base', width: 1291, height: 811);
+      const dBody = ImageRef(publicId: 'd-body', width: 1291, height: 811);
+      const dAcc = ImageRef(publicId: 'd-acc', width: 1291, height: 811);
+      when(() => masker.fillDefault(any()))
+          .thenAnswer((_) async => const Right((base: dBase, body: dBody, accessory: dAcc)));
       final noPhoto = valid(status: ModelStatus.published)
           .copyWith(baseImage: ImageRef.empty, bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
       final c = make(existing: noPhoto, masker: masker);
       await c.save();
-      expect(c.state.saved, isFalse);
-      expect(c.state.errors, contains('ارفع الصورة الأساسية قبل النشر.'));
+      expect(c.state.saved, isTrue);
+      final saved =
+          verify(() => repo.saveModel(captureAny(), isNew: any(named: 'isNew'))).captured.single as ModelEntity;
+      expect((saved.baseImage, saved.bodyMask, saved.accessoryMask), (dBase, dBody, dAcc));
       verifyNever(() => masker.fill(any()));
+    });
+
+    test('a draft with no photo saves as it is', () async {
+      final noPhoto =
+          valid().copyWith(baseImage: ImageRef.empty, bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
+      final c = make(existing: noPhoto, masker: masker);
+      await c.save();
+      expect(c.state.saved, isTrue);
+      verifyNever(() => masker.fillDefault(any()));
+      verifyNever(() => masker.fill(any()));
+    });
+
+    test('no masker (tests, old setups): publishing still asks for the photo', () async {
+      final noPhoto = valid(status: ModelStatus.published)
+          .copyWith(baseImage: ImageRef.empty, bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
+      final c = make(existing: noPhoto);
+      await c.save();
+      expect(c.state.saved, isFalse);
+      expect(c.state.errors.first, startsWith('ارفع الصورة الأساسية قبل النشر'));
     });
 
     test('when making the masks fails, nothing is saved and the reason is shown', () async {

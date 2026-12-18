@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
@@ -18,8 +19,37 @@ import '../../domain/services/auto_mask.dart';
 class AutoMasker {
   final Dio _dio;
   final SignedImageUploader _uploader;
+  final Future<Uint8List> Function(String asset) _loadAsset;
 
-  AutoMasker(this._dio, this._uploader);
+  AutoMasker(this._dio, this._uploader, {Future<Uint8List> Function(String asset)? loadAsset})
+      : _loadAsset = loadAsset ?? ((a) async => (await rootBundle.load(a)).buffer.asUint8List());
+
+  /// The stand-in picture (drawn by tool/default_model_art.dart): a steam ironing table
+  /// whose board and painted panels take the body colour and whose frame takes the
+  /// accessory colour. Uploaded for a model published without a photo; the admin can
+  /// replace it with a real photo at any time.
+  Future<Either<Failure, ({ImageRef base, ImageRef body, ImageRef accessory})>> fillDefault(ModelEntity m) async {
+    final dir = await Directory.systemTemp.createTemp('lf-default-');
+    try {
+      final refs = <ImageRef>[];
+      for (final (name, purpose) in [
+        ('base', UploadPurpose.base),
+        ('body', UploadPurpose.mask),
+        ('accessory', UploadPurpose.mask),
+      ]) {
+        final bytes = await _loadAsset('assets/default_model/$name.png');
+        final r = await _upload(dir, '$name.png', bytes, purpose, m.id);
+        final failure = r.fold((f) => f, (img) {
+          refs.add(img);
+          return null;
+        });
+        if (failure != null) return Left(failure);
+      }
+      return Right((base: refs[0], body: refs[1], accessory: refs[2]));
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
 
   Future<Either<Failure, ({ImageRef base, ImageRef body, ImageRef accessory})>> fill(ModelEntity m) async {
     if (m.baseImage.isEmpty) return const Left(ValidationFailure('ارفع الصورة الأساسية الأول.'));

@@ -44,7 +44,9 @@ class ModelRules {
   /// Extra problems that block publishing (the website needs the images and something to sell).
   static List<String> publishErrors(ModelEntity m) {
     final e = <String>[...saveErrors(m)];
-    if (m.baseImage.isEmpty) e.add('ارفع الصورة الأساسية قبل النشر.');
+    if (m.baseImage.isEmpty) {
+      e.add('ارفع الصورة الأساسية قبل النشر، أو افتح الموديل واحفظه وهو منشور وهياخد الشكل الجاهز.');
+    }
     if (m.bodyMask.isEmpty) e.add('ارفع ماسك الجسم قبل النشر.');
     if (m.accessoryMask.isEmpty) e.add('ارفع ماسك الكماليات قبل النشر.');
     if (!m.thicknesses.any((t) => t.isActive) ||

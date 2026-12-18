@@ -64,3 +64,5 @@ flutter:
 
   assets:
     - assets/images/
+    # Stand-in picture for models published without a photo (tool/default_model_art.dart)
+    - assets/default_model/
