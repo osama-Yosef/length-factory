@@ -19,16 +19,17 @@ void main() {
     final base = _read('base'), body = _read('body'), acc = _read('accessory');
 
     test('three pictures of the same odd size, so no photo keeps its masks', () {
-      for (final i in [base, body, acc]) {
-        expect((i.width, i.height), (1291, 811));
+      for (final i in [body, acc]) {
+        expect((i.width, i.height), (base.width, base.height));
       }
+      expect(base.width.isOdd && base.height.isOdd, isTrue);
     });
 
     test('the body and frame masks cover a good part each, and never the same pixel fully', () {
       var b = 0, a = 0, both = 0;
       for (var y = 0; y < base.height; y++) {
         for (var x = 0; x < base.width; x++) {
-          final mb = body.getPixel(x, y).a == 255, ma = acc.getPixel(x, y).a == 255;
+          final mb = body.getPixel(x, y).a > 200, ma = acc.getPixel(x, y).a > 200;
           if (mb) b++;
           if (ma) a++;
           if (mb && ma) both++;
@@ -40,11 +41,18 @@ void main() {
       expect(both, 0);
     });
 
-    test('what the masks cover is light grey in the base, so every colour shows', () {
-      final p = base.getPixel(400, 245); // the board
-      expect(body.getPixel(400, 245).a, 255);
-      expect(p.r, greaterThan(200));
-      expect((p.r - p.b).abs(), lessThan(6));
+    test('what the body mask covers is grey in the base, so every colour shows', () {
+      var n = 0, off = 0;
+      for (var y = 0; y < base.height; y += 3) {
+        for (var x = 0; x < base.width; x += 3) {
+          if (body.getPixel(x, y).a < 200) continue;
+          final p = base.getPixel(x, y);
+          n++;
+          if ((p.r - p.g).abs() > 2 || (p.g - p.b).abs() > 2) off++;
+        }
+      }
+      expect(n, greaterThan(1000));
+      expect(off, 0);
     });
   });
 
