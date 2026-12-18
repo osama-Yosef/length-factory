@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/cubit/safe_emit.dart';
 import '../../../../core/services/image_upload_service.dart';
+import '../../data/services/auto_masker.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../../domain/entities/model_rules.dart';
 import '../../domain/repositories/catalog_repository.dart';
@@ -118,11 +119,13 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
   final CatalogRepository _repo;
   final SaveModelUseCase _save;
   final SignedImageUploader _uploader;
+  final AutoMasker? _masker;
   final Random _random;
 
   ModelEditorCubit(CatalogRepository repo, this._save, this._uploader,
-      {ModelEntity? existing, int nextSortOrder = 0, Random? random})
+      {ModelEntity? existing, int nextSortOrder = 0, Random? random, AutoMasker? masker})
       : _repo = repo,
+        _masker = masker,
         _random = random ?? Random.secure(),
         super(existing != null
             ? ModelEditorState(
@@ -281,6 +284,9 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
 
   // ── Save ────────────────────────────────────────────────────────────────
   Future<void> save() async {
+    if (state.saving) return;
+    await _defaultColors();
+    if (!await _defaultMasks()) return;
     final errors = _m.status == ModelStatus.published ? ModelRules.publishErrors(_m) : ModelRules.saveErrors(_m);
     if (errors.isNotEmpty) {
       safeEmit(state.copyWith(errors: errors, message: 'فيه ${errors.length} حاجة محتاجة تتظبط', messageIsError: true));
@@ -291,6 +297,40 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
     r.fold(
       (f) => safeEmit(state.copyWith(saving: false, errors: [f.message], message: f.message, messageIsError: true)),
       (_) => safeEmit(state.copyWith(saving: false, saved: true, message: 'اتحفظ الموديل')),
+    );
+  }
+
+  /// No colours yet: the factory colours, all switched on (the admin can turn some off).
+  Future<void> _defaultColors() async {
+    if (_m.bodyColors.isNotEmpty && _m.accessoryColors.isNotEmpty) return;
+    final res = await _repo.getColorLibrary();
+    res.fold((_) {}, (lib) {
+      _set(_m.copyWith(
+        bodyColors: _m.bodyColors.isEmpty ? lib.bodyColors : _m.bodyColors,
+        accessoryColors: _m.accessoryColors.isEmpty ? lib.accessoryColors : _m.accessoryColors,
+      ));
+    });
+  }
+
+  /// A base photo without masks: make them from the photo, so its painted parts take the
+  /// body colour. Returns false (and shows why) when that failed.
+  Future<bool> _defaultMasks() async {
+    final masker = _masker;
+    if (masker == null || _m.baseImage.isEmpty) return true;
+    if (!_m.bodyMask.isEmpty && !_m.accessoryMask.isEmpty) return true;
+    safeEmit(state.copyWith(saving: true, message: 'بعمل الماسك من الصورة الأساسية…'));
+    final r = await masker.fill(_m);
+    return r.fold(
+      (f) {
+        safeEmit(state.copyWith(saving: false, errors: [f.message], message: f.message, messageIsError: true));
+        return false;
+      },
+      (masks) {
+        safeEmit(state.copyWith(
+            saving: false,
+            model: _m.copyWith(baseImage: masks.base, bodyMask: masks.body, accessoryMask: masks.accessory)));
+        return true;
+      },
     );
   }
 

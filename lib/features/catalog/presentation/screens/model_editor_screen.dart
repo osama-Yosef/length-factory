@@ -23,7 +23,7 @@ class ModelEditorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => ModelEditorCubit(sl(), sl(), sl(), existing: existing, nextSortOrder: nextSortOrder)
+      create: (_) => ModelEditorCubit(sl(), sl(), sl(), existing: existing, nextSortOrder: nextSortOrder, masker: sl())
         ..startWithFactoryColors(),
       child: const _EditorView(),
     );
@@ -482,11 +482,14 @@ class _ImagesSection extends StatelessWidget {
                 child: _ImageSlotTile(label: 'الصورة الأساسية *', image: m.baseImage, slot: const BaseImageSlot())),
             const SizedBox(width: 8),
             Expanded(
-                child: _ImageSlotTile(label: 'ماسك الجسم *', image: m.bodyMask, slot: const MaskSlot(ColorKind.body))),
+                child: _ImageSlotTile(
+                    label: 'ماسك الجسم (اختياري)', image: m.bodyMask, slot: const MaskSlot(ColorKind.body))),
             const SizedBox(width: 8),
             Expanded(
                 child: _ImageSlotTile(
-                    label: 'ماسك الكماليات *', image: m.accessoryMask, slot: const MaskSlot(ColorKind.accessory))),
+                    label: 'ماسك الكماليات (اختياري)',
+                    image: m.accessoryMask,
+                    slot: const MaskSlot(ColorKind.accessory))),
           ],
         ),
         const SizedBox(height: 14),
@@ -523,7 +526,10 @@ class _MaskGuide extends StatelessWidget {
         children: [
           Text('إزاي تجهّز الماسكات', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.info)),
           SizedBox(height: 4),
-          Text('• الصورة الأساسية: الموديل بلون فاتح محايد (رمادي فاتح) على خلفية سادة.\n'
+          Text('• لو هترفع ماسكات بنفسك: صوّر الموديل بلون فاتح محايد (رمادي فاتح) على خلفية سادة.\n'
+              '• مش لازم ترفع ماسكات: لو مارفعتهاش، التطبيق وانت بتحفظ يدوّر على الأجزاء المدهونة '
+              'بلون واضح (زي الأزرق) ويخليها تاخد لون الجسم، والباقي يفضل زي ما هو. '
+              'ارفع ماسك الكماليات لما تحب الكماليات تتلوّن لوحدها.\n'
               '• كل ماسك PNG بنفس مقاس الصورة الأساسية بالظبط (نفس العرض والطول بالبكسل).\n'
               '• في الماسك: الجزء اللي هيتلوّن أبيض أو أي لون، وباقي الصورة شفاف.\n'
               '• ماسك للجسم وماسك للكماليات، ومينفعش يغطوا نفس الجزء.'),

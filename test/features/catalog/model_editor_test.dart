@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:length_factory/core/di/injection.dart';
 import 'package:length_factory/core/services/image_upload_service.dart';
+import 'package:length_factory/features/catalog/data/services/auto_masker.dart';
 import 'package:length_factory/features/catalog/domain/entities/catalog_entities.dart';
 import 'package:length_factory/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:length_factory/features/catalog/domain/usecases/catalog_usecases.dart';
@@ -14,6 +15,8 @@ import 'model_rules_test.dart' show valid;
 class _Repo extends Mock implements CatalogRepository {}
 
 class _Uploader extends Mock implements SignedImageUploader {}
+
+class _Masker extends Mock implements AutoMasker {}
 
 /// T122 — The model editor screen as the admin uses it.
 void main() {
@@ -31,7 +34,8 @@ void main() {
     sl
       ..registerSingleton<CatalogRepository>(repo)
       ..registerSingleton(SaveModelUseCase(repo))
-      ..registerSingleton<SignedImageUploader>(_Uploader());
+      ..registerSingleton<SignedImageUploader>(_Uploader())
+      ..registerSingleton<AutoMasker>(_Masker());
   });
 
   tearDown(sl.reset);

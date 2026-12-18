@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:length_factory/core/errors/failures.dart';
 import 'package:length_factory/core/services/image_upload_service.dart';
+import 'package:length_factory/features/catalog/data/services/auto_masker.dart';
 import 'package:length_factory/features/catalog/domain/entities/catalog_entities.dart';
 import 'package:length_factory/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:length_factory/features/catalog/domain/usecases/catalog_usecases.dart';
@@ -15,6 +16,8 @@ import 'model_rules_test.dart' show valid;
 class _Repo extends Mock implements CatalogRepository {}
 
 class _Uploader extends Mock implements SignedImageUploader {}
+
+class _Masker extends Mock implements AutoMasker {}
 
 void main() {
   late _Repo repo;
@@ -29,12 +32,13 @@ void main() {
     repo = _Repo();
     uploader = _Uploader();
     when(() => repo.newModelId()).thenReturn('new-id');
+    when(() => repo.getColorLibrary()).thenAnswer((_) async => const Right(ColorLibrary.empty));
     when(() => repo.isSlugTaken(any(), exceptId: any(named: 'exceptId'))).thenAnswer((_) async => const Right(false));
     when(() => repo.saveModel(any(), isNew: any(named: 'isNew'))).thenAnswer((_) async => const Right(unit));
   });
 
-  ModelEditorCubit make({ModelEntity? existing}) =>
-      ModelEditorCubit(repo, SaveModelUseCase(repo), uploader, existing: existing, random: Random(1));
+  ModelEditorCubit make({ModelEntity? existing, AutoMasker? masker}) =>
+      ModelEditorCubit(repo, SaveModelUseCase(repo), uploader, existing: existing, random: Random(1), masker: masker);
 
   test('a new model gets its id up front, so images can upload into its folder', () {
     final c = make();
@@ -133,5 +137,73 @@ void main() {
     await c.save();
     expect(c.state.saved, isFalse);
     expect(c.state.errors.single, 'مفيش صلاحية');
+  });
+
+  group('defaults when saving', () {
+    const autoBody = ImageRef(publicId: 'auto-body', width: 1200, height: 900);
+    const autoAcc = ImageRef(publicId: 'auto-acc', width: 1200, height: 900);
+    const autoBase = ImageRef(publicId: 'auto-base', width: 1200, height: 900);
+    late _Masker masker;
+
+    setUp(() {
+      masker = _Masker();
+      when(() => masker.fill(any()))
+          .thenAnswer((_) async => const Right((base: autoBase, body: autoBody, accessory: autoAcc)));
+    });
+
+    test('a published model with a photo and no masks gets them made from its paint', () async {
+      final noMasks =
+          valid(status: ModelStatus.published).copyWith(bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
+      final c = make(existing: noMasks, masker: masker);
+      await c.save();
+      expect(c.state.saved, isTrue);
+      expect(c.state.model.bodyMask, autoBody);
+      expect(c.state.model.accessoryMask, autoAcc);
+      expect(c.state.model.baseImage, autoBase, reason: 'the base with the paint turned grey');
+      final saved =
+          verify(() => repo.saveModel(captureAny(), isNew: any(named: 'isNew'))).captured.single as ModelEntity;
+      expect(saved.bodyMask, autoBody);
+    });
+
+    test('masks the admin uploaded are left alone', () async {
+      final c = make(existing: valid(status: ModelStatus.published), masker: masker);
+      await c.save();
+      expect(c.state.saved, isTrue);
+      verifyNever(() => masker.fill(any()));
+    });
+
+    test('no photo yet: nothing to make masks from, and publishing still asks for it', () async {
+      final noPhoto = valid(status: ModelStatus.published)
+          .copyWith(baseImage: ImageRef.empty, bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
+      final c = make(existing: noPhoto, masker: masker);
+      await c.save();
+      expect(c.state.saved, isFalse);
+      expect(c.state.errors, contains('ارفع الصورة الأساسية قبل النشر.'));
+      verifyNever(() => masker.fill(any()));
+    });
+
+    test('when making the masks fails, nothing is saved and the reason is shown', () async {
+      when(() => masker.fill(any())).thenAnswer((_) async => const Left(ServerFailure('مفيش نت')));
+      final noMasks =
+          valid(status: ModelStatus.published).copyWith(bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty);
+      final c = make(existing: noMasks, masker: masker);
+      await c.save();
+      expect(c.state.saved, isFalse);
+      expect(c.state.saving, isFalse);
+      expect(c.state.errors.single, 'مفيش نت');
+      verifyNever(() => repo.saveModel(any(), isNew: any(named: 'isNew')));
+    });
+
+    test('a model with no colours gets the factory colours', () async {
+      const white = ColorOption(id: 'lw', name: 'أبيض', hex: '#FFFFFF');
+      const red = ColorOption(id: 'lr', name: 'أحمر', hex: '#C62828');
+      when(() => repo.getColorLibrary())
+          .thenAnswer((_) async => const Right(ColorLibrary(bodyColors: [white], accessoryColors: [red])));
+      final c = make(existing: valid().copyWith(bodyColors: const [], accessoryColors: const []));
+      await c.save();
+      expect(c.state.saved, isTrue);
+      expect(c.state.model.bodyColors, [white]);
+      expect(c.state.model.accessoryColors, [red]);
+    });
   });
 }
