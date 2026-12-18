@@ -58,6 +58,7 @@ import '../../features/catalog/data/catalog_publisher.dart';
 import '../../features/orders/domain/auto_approver.dart';
 import '../services/operations_client.dart';
 import '../services/image_upload_service.dart';
+import '../../features/catalog/data/services/auto_masker.dart';
 
 /// Global service locator.
 final GetIt sl = GetIt.instance;
@@ -80,6 +81,7 @@ Future<void> initDependencies() async {
     ..registerLazySingleton<OperationsClient>(() => OperationsClient(sl(), sl(), dio: sl()))
     ..registerLazySingleton<ImageUploadService>(() => CloudinaryImageUploadService(sl()))
     ..registerLazySingleton(() => SignedImageUploader(sl(), sl()))
+    ..registerLazySingleton(() => AutoMasker(sl(), sl()))
     ..registerLazySingleton<InvoicePdfService>(InvoicePdfService.new)
     ..registerLazySingleton<OrdersSeenStore>(OrdersSeenStore.new)
     ..registerLazySingleton(() => AutoApprover(sl(), sl()));
