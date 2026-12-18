@@ -265,13 +265,17 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
           GallerySlot() => _m.copyWith(gallery: [..._m.gallery, img]),
           ComboSlot(:final comboKey) => _m.copyWith(comboImages: {..._m.comboImages, comboKey: img}),
         };
+        // Masks of another size belong to the old picture (or the stand-in drawing): drop
+        // them, and saving makes new ones from this photo unless the admin uploads some.
         final masksOff = slot is BaseImageSlot &&
             ((!m.bodyMask.isEmpty && !m.bodyMask.sameSizeAs(img)) ||
                 (!m.accessoryMask.isEmpty && !m.accessoryMask.sameSizeAs(img)));
         safeEmit(state.copyWith(
-          model: m,
+          model: masksOff ? m.copyWith(bodyMask: ImageRef.empty, accessoryMask: ImageRef.empty) : m,
           uploading: uploading,
-          message: masksOff ? 'الصورة الجديدة مقاسها مختلف عن الماسكات. ارفع ماسكات بنفس المقاس.' : 'اترفعت الصورة',
+          message: masksOff
+              ? 'اترفعت الصورة. الماسكات القديمة اتشالت لأنها مقاسها مختلف: وانت بتحفظ هعمل ماسك من الصورة، أو ارفع ماسكات بنفس المقاس.'
+              : 'اترفعت الصورة',
           messageIsError: masksOff,
         ));
       },
@@ -313,13 +317,17 @@ class ModelEditorCubit extends Cubit<ModelEditorState> with SafeEmit<ModelEditor
   }
 
   /// A base photo without masks: make them from the photo, so its painted parts take the
-  /// body colour. Returns false (and shows why) when that failed.
+  /// body colour. Published with no photo at all: the stand-in drawing, coloured the same
+  /// way. Returns false (and shows why) when that failed.
   Future<bool> _defaultMasks() async {
     final masker = _masker;
-    if (masker == null || _m.baseImage.isEmpty) return true;
-    if (!_m.bodyMask.isEmpty && !_m.accessoryMask.isEmpty) return true;
-    safeEmit(state.copyWith(saving: true, message: 'بعمل الماسك من الصورة الأساسية…'));
-    final r = await masker.fill(_m);
+    if (masker == null) return true;
+    final noPhoto = _m.baseImage.isEmpty;
+    if (noPhoto && _m.status != ModelStatus.published) return true;
+    if (!noPhoto && !_m.bodyMask.isEmpty && !_m.accessoryMask.isEmpty) return true;
+    safeEmit(state.copyWith(
+        saving: true, message: noPhoto ? 'بحط الشكل الجاهز لحد ما ترفع صورة…' : 'بعمل الماسك من الصورة الأساسية…'));
+    final r = noPhoto ? await masker.fillDefault(_m) : await masker.fill(_m);
     return r.fold(
       (f) {
         safeEmit(state.copyWith(saving: false, errors: [f.message], message: f.message, messageIsError: true));
